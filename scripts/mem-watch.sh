@@ -157,7 +157,10 @@ log(){ printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOGFILE"; }
 err(){ printf '%s %s\n' "$(date '+%F %T')" "ERROR: $*" | tee -a "$LOGFILE" >&2; }
 notify(){ [ "$NOTIFY" = 1 ] && osascript -e "display notification \"$*\" with title \"dgx mem-watch\"" 2>/dev/null || true; }
 
-# --- 读单台节点 available%,输出 0-100 整数;失败输出 N/A 并返回 1 ---
+# --- 读单台节点 available%,输出 0-100、两位小数;失败输出 N/A 并返回 1 ---
+# ⚠️ 2026-11-17 之前这里输出向下取整的整数,再用 `-le` 比较:CRIT_PCT=2 实际在可用内存 < 3%
+#    (MemTotal 121.7 GiB 时 < 3.65 GiB)就触发,比 stack.env 注释里写的 ~2.44 GiB 早约 1.2 GiB。
+#    11-17 02:08 它在 S1 剩 3.25–3.40 GiB 时停掉了健康的 dsv41(上游 memguard 的硬线是 2.5 GiB,没动)。
 node_avail_pct(){
   local node="$1" data avail total pct kv line r
   local q="awk '/MemAvailable|MemTotal/{gsub(/:/,\"\",\$1); print \$1,\$2}' /proc/meminfo"
@@ -171,9 +174,7 @@ node_avail_pct(){
     [ "$k" = MemTotal ]     && total="$v"
   done <<< "$data"
   [ -n "$avail" ] && [ "$avail" -ge 0 ] && [ -n "$total" ] && [ "$total" -gt 0 ] || { echo N/A; return 1; }
-  pct=$(( avail * 100 / total ))
-  [ "$pct" -gt 100 ] && pct=100
-  echo "$pct"
+  awk -v a="$avail" -v t="$total" 'BEGIN{p = a * 100 / t; if (p > 100) p = 100; printf "%.2f\n", p}'
 }
 
 # --- 检查 vLLM 当前有没有在跑(replicas 求和),返回>0 表示在跑 ---
@@ -199,6 +200,9 @@ scale_down(){
   notify "dgx mem-watch fired: $who avail=${pct}% — $STACK stopped"
 }
 
+# a <= b,允许小数(available% 带两位小数,阈值可以是整数也可以是小数)
+pct_le(){ awk -v a="$1" -v b="$2" 'BEGIN{exit !(a + 0 <= b + 0)}'; }
+
 # 单次巡检全部节点;返回 0 表示健康,1 表示触发过动作
 tick(){
   local fired=0 node pct n
@@ -210,7 +214,7 @@ tick(){
       kv_set last "$node" down
       continue
     fi
-    if [ "$pct" -le "$CRIT_PCT" ]; then
+    if pct_le "$pct" "$CRIT_PCT"; then
       n=$(( $(kv_get crit "$node" 0) + 1 ))
       kv_set crit "$node" "$n"
       log "$node: available=${pct}% (crit ${n}/${CRIT_CONSEC})"
@@ -220,7 +224,7 @@ tick(){
         fired=1
         kv_set crit "$node" 0
       fi
-    elif [ "$pct" -le "$WARN_PCT" ]; then
+    elif pct_le "$pct" "$WARN_PCT"; then
       kv_set crit "$node" 0
       [ "$(kv_get last "$node" x)" != warn ] && log "$node: available=${pct}% (< ${WARN_PCT}% warn)"
       kv_set last "$node" warn

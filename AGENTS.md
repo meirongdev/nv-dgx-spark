@@ -192,6 +192,11 @@ make node-exporter-deploy / make smartctl-exporter-deploy   # metrics → homela
   start if it could not stop the stack. Thresholds are registry fields
   (`STACK_MEMWATCH_*`). `make switch` does not move it — uninstall/install is on the
   switch checklist. Spec: `docs/auto-mitigation-cn.md`.
+  Readings carry two decimals since 2026-11-17: before, the percentage was floored, so
+  `CRIT_PCT=2` fired below 3% and stopped a healthy dsv41 at 3.3 GiB (incident in
+  `stacks/dsv41/tuning-cn.md`).
+- S1's desktop is xrdp-only; since 2026-11-17 a disconnected xrdp session is killed after 1 h
+  (`/etc/xrdp/sesman.ini`). An idle GNOME session had held ~0.55 GiB for two months.
 - `polkitd` leaks ~0.3–0.4 GiB/week and has blocked a boot (6.27 GiB on S2):
   `sudo systemctl restart polkit` when headroom is short.
 - Each stack's memory settings and their reasons are in its `recipe.yaml`; what

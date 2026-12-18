@@ -81,6 +81,15 @@ reset; PCT_A=5 PCT_B=50; tick >/dev/null; tick >/dev/null
 check "available 恰好等于 CRIT_PCT(5) → 视为危险" " nodeA" "$SCALED"
 reset; PCT_A=6 PCT_B=50; tick >/dev/null; tick >/dev/null
 check "available=6 高于临界 → 不动手(仅 warn 区)" "" "$SCALED"
+# 2026-11-17:读数曾被向下取整成整数再比较,"CRIT 5" 实际在 < 6% 就触发 —— dsv41 因此在 S1 剩 3.3 GiB
+# (2.7%,CRIT 2)时被停掉。小数读数必须按原值比较。
+reset; PCT_A=5.40 PCT_B=50; tick >/dev/null; tick >/dev/null
+check "★ available=5.40 高于 CRIT 5 → 不动手(取整成 5 就会误杀)" "" "$SCALED"
+reset; PCT_A=4.99 PCT_B=50; tick >/dev/null; tick >/dev/null
+check "available=4.99 低于 CRIT 5 → 动手" " nodeA" "$SCALED"
+# 11-17 那次的读数:MemTotal 127,600,748 kB、MemAvailable 3,460,000 kB(≈3.30 GiB)→ 必须是 2.71,不是 2
+check "★ 真实读数带两位小数(11-17 的 3.30 GiB → 2.71)" "2.71" "$(MEMWATCH_LIB_ONLY=1 bash -c '. '"$HERE"'/mem-watch.sh
+  node_route(){ echo nodeX; }; _ssh(){ printf "MemTotal 127600748\nMemAvailable 3460000\n"; }; node_avail_pct nodeX')"
 
 echo
 echo "=== engine_running:探不到时必须是 0,不能是空串 ==="
