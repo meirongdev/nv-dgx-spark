@@ -43,6 +43,19 @@ POOL=2097152
 #    S1 MemAvailable < 3.5 GiB 就退回 4。
 PARALLEL=8
 
+# T1(2026-11-16 起试运行,stacks/dsv41/tuning-cn.md):长 prompt 分段做,段与段之间让短请求插队。
+# 基线 15.7 h:首字时间约 41% 是排队(新请求要等整段 prefill 做完,上游 issue #84);网关 16 token 健康检查
+# 55 次等满 30 s 放弃。数值取自上游 docs/configuration.md 的示例;设了 TF_FILL_CHUNKS,0005 的交错自动关闭。
+# 必须 export:start.sh 用 `env | grep` 收集 TF_FILL_* 传给两个 rank。回滚:删掉这三行并 make restart。
+export TF_FILL_CHUNKS=1     # 长 prompt 按 2,048 token 一块分段,段与段之间跑其他请求的解码轮
+export TF_FILL_FIRST=1      # 第一段也只做 1 块:正在生成的请求最长停顿 ~1.2 s(设 4 时 4.05 s)
+export TF_FILL_CUT_IN=8192  # 需要计算 ≤ 8,192 token 的请求可以插队(续接只算新增部分,上游 0045)
+
+# T2(2026-11-16 起试运行,tuning-cn.md):思考最多 16,384 token,之后引擎自己关掉思考、让模型作答。
+# 基线 15.7 h 有 4 个回复在思考里重复循环直到 max_tokens(32,768 ×3、64,000 ×1),占生成总量 8.8%,正文为空。
+# 正常回复最长 13,583 token。请求自带 thinking_budget(或 Anthropic 的 budget_tokens)时以请求为准。
+THINKING_BUDGET=16384
+
 # hf CLI 装在 ~/.local/bin(huggingface_hub 1.10.1),非登录 shell 的 PATH 里没有;
 # prepare.sh 没有它会直接 die(即使权重已经在本地 —— 它到不了 HF 会走 "using the
 # snapshot already here" 分支,但前提是命令存在)。

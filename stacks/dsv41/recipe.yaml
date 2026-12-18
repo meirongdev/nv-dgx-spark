@@ -132,7 +132,7 @@ measured:
   load: "loaded in 31.0s(rank 权重文件刚写完、在页缓存里);冷启动 ⏳"
   outage: "2026-11-14 23:11 停旧主力 → 23:53 LIVE ≈ 42 min(含 GitHub 绕路 ~15 min)"
   smoke: "make test 全过;validate.py:21,875-token prompt 9.5 s(≈2,300 tok/s 含 TTFT)"
-  throughput: "⏳ 未测 —— 上游 tools/bench.py;上游数字是 2,200 MHz 锁频下的,我们 11-15 起也锁 2,200"
+  throughput: "⏳ 未测 —— 上游 tools/bench.py;上游数字是 2,200 MHz 锁频下的,我们 11-15 起也锁 2,200。真实流量下按负载分组、与 hibrid48tp2v52 的对比见 tuning-cn.md「参照」"
   config_windows: >-
     2026-11-15,真实流量(homelab Prometheus 抓的 tensorfold:* 指标,increase 窗口;B/C 都从重启后的冷缓存起算,
     A 里混了 ~10 min 本仓库自己的 bench;合计生成随用户需求变,不是上限):
@@ -140,7 +140,12 @@ measured:
     合计生成 10.8 tok/s,平均 waiting 2.3、running 0.8(在等池位,不是等路)。
     B 双轨 / 1M / 4 路,11 min:命中 75.2%,TTFT 13.4 s、p90 44 s,单请求解码 25.4,合计 38.1,waiting 1.6。
     C 双轨 / 1M / 8 路,9 min:命中 46.0%,TTFT 21.2 s、p50 4.9 s(B 1.8)、p90 61 s,单请求解码 10.9,合计 35.2,
-    waiting 3.0 —— 8 路在 1M 池下更差,卡的是池位;19:19 改 2M,D 窗口待测。
+    waiting 3.0 —— 8 路在 1M 池下更差,卡的是池位;19:19 改 2M → D。
+    D 双轨 / 2M / 8 路,151 min(19:20–21:51):命中 93.3%,TTFT 均值 2.5 s、p50 0.4 s、p90 3.7 s,单请求解码 34.1,
+    合计 28.0,running 1.0、waiting 0.1,errors 0。同一配置 6 h 观察 S1 最低 4.84 GiB,15.7 h 最低 4.69 GiB。
+    ⚠️ 平均同时只跑 ~1 路,第 5–8 路几乎没用上:2M 下 8 路对 4 路仍未分出;TTFT / 命中的改善主要来自 2M 池和较轻的负载。
+    ⚠️ 这些 TTFT 含网关健康检查(每 30 s 两个 16 token 探测),p50 被它们拉低。
+    之后的调优(插队、思考上限、prompt cache 等)与基线:tuning-cn.md,复测用 traffic-report.py。
     引擎统计的单请求 prefill 速度 A 1,968 → B 1,844 tok/s:双轨没有可见收益。
   link_utilization: >-
     2026-11-15 60 s 真实负载逐秒读 HCA 计数:两轨流量平分,每轨单向峰值 7.3 Gb/s(单轨上限 ~112),

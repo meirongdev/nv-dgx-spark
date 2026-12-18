@@ -112,9 +112,9 @@ the TensorFold Zig engine, TP=2. API on S1 `:8000`, served name
 `/home/admin/dsv41-recipe` on S1; our only deviations are in
 `stacks/dsv41/local.sh`. Full account: `stacks/dsv41/notes.md` + `recipe.yaml`.
 
-- Config: `CONTEXT=262144`, `POOL=2097152`, `PARALLEL=8`. **8 streams is on trial**
-  (at POOL 1M it was worse than 4). Rollback trigger: S1 MemAvailable < 3.5 GiB. If
-  2M + 8 streams does not beat 4, go to `PARALLEL=4` and keep POOL at 2M.
+- Config: `CONTEXT=262144`, `POOL=2097152`, `PARALLEL=8`. 15.7 h at 2M + 8 streams: no
+  errors, S1 low 4.69 GiB (rollback trigger 3.5 GiB). 8 vs 4 streams at 2M is still
+  undecided — concurrency averaged ~1.
 - Thinking is **on** by default. Only `chat_template_kwargs.enable_thinking`
   toggles it; CoT comes back in `reasoning_content`.
 - ⚠️ TensorFold accepts any model name, so homelab clients still asking for
@@ -140,7 +140,9 @@ Open items:
 - ⏳ No throughput or quality numbers of our own for `dsv41` (upstream's were taken
   at a different clock and context — don't quote them as ours). No aider-polyglot
   run on any stack since V4-Flash (82.4%).
-- ⏳ Measure `PARALLEL=8` + `POOL=2M` against 4 streams.
+- ⏳ Tuning backlog (prefill cut-in, thinking budget, prompt cache, gateway probe timeout,
+  `effort=max` clients) with its baseline: `stacks/dsv41/tuning-cn.md`. Re-measure with
+  `stacks/dsv41/traffic-report.py`.
 - ⏳ Swap the S1/S2 power adapters to see whether S2's fault follows the adapter.
 - ⏳ Homelab follow-up (above).
 - `scripts/test-preflight.sh` uses `glm53` as its two-node fixture; if `glm53` is

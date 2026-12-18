@@ -25,6 +25,8 @@
 
 ## Operating notes
 
+- **Tuning backlog and baseline:** `tuning-cn.md` (each proposed change: evidence, how to apply and revert,
+  status). Re-measure with the same definitions: `python3 stacks/dsv41/traffic-report.py [--since 3h]`.
 - **dsv41** (primary since 2026-11-14) — upstream MiaAI-Lab recipe as-is under
   `/home/admin/dsv41-recipe/` on S1; `make run/stop/restart STACK=dsv41` wrap its
   `./start.sh` / `./stop.sh`, which move **both** ranks and start/stop memguard on
