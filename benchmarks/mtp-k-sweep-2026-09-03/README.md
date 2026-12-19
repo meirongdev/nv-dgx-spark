@@ -12,7 +12,7 @@ k=5~8 在这台机器上根本起不来 —— 不是慢，是启动即崩。**
 ## 方法：为什么不直接比 tok/s
 
 `num_speculative_tokens` 是**启动参数**，改它必须重启引擎（8-11min），**物理上无法
-交错配对**；而本机单次 decode 测量的噪声地板是 4.6%（`docs/gb10-tuning-cn.md` §2），
+交错配对**；而本机单次 decode 测量的噪声地板是 4.6%（`docs/reference/gb10-tuning.md` §2），
 预期效应量刚好压在噪声上。时钟上限那次靠交错配对解决，这里行不通。
 
 解法是把 tok/s 拆成两个量（完整推导在 `mtp_arm.py` 的 docstring）：
@@ -26,7 +26,7 @@ k=5~8 在这台机器上根本起不来 —— 不是慢，是启动即崩。**
 复用 `../bench-full-2026-08-05/bench_full.py`，所以 decode 那几行可以直接和
 `../bench-full-qwen38fn-2026-09-03/` 对照。
 
-三道 fail-closed 的闸（`docs/stack-switch-cn.md` §3）：k 生效与否做**行为验证**
+三道 fail-closed 的闸（`docs/runbooks/stack-switch.md` §3）：k 生效与否做**行为验证**
 （`Δdraft_tokens/Δdrafts` 必须精确等于 k，不读配置）、开测前要 90s 静默窗口、
 测量期间引擎完成的请求数必须等于脚本自己发出的数。任一不过 → 非 0 退出**且不打印
 结论行**。两个 arm 都是 `独占 OK (10 reqs, 0 foreign)`。
@@ -52,7 +52,7 @@ k=5~8 在这台机器上根本起不来 —— 不是慢，是启动即崩。**
 
 **分量算出的 +11.4% 与实测的 +12.2% 对上了** —— 这是本实验唯一能信的理由：k 换来
 的 tok/step 是硬数字，代价（多一次 draft forward + verify 多一个位置）是软的，
-decode 带宽受限所以近乎免费（`gb10-tuning-cn.md` §2：砍频 26% 而 decode 无显著变化）。
+decode 带宽受限所以近乎免费（`docs/reference/gb10-tuning.md` §2：砍频 26% 而 decode 无显著变化）。
 
 **为什么 Flash-Next 吃得下更大的 k，而 V4-Flash 吃不下：接受率不随 draft 深度衰减。**
 

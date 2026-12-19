@@ -2,7 +2,7 @@
 # ============================================================
 # gb10-clock-cap.sh — GB10 GPU 时钟上限(能效优化)
 #
-# 为什么(2026-08-25 双机 A/B 实测,见 docs/gb10-tuning-cn.md):
+# 为什么(2026-08-25 双机 A/B 实测,见 docs/reference/gb10-tuning.md):
 #   GB10 空载就把 SM 频率顶在 ~2400-2500 MHz(max 3003),而 V4-Flash 的 decode
 #   受限于 LPDDR5X 带宽而非 SM 频率 —— 于是把频率上限压到 2200 MHz 几乎不要钱:
 #     decode   配对差 +0.9%,95%CI [-1.9%, +3.7%] → 无法与 0 区分(n=11 交错配对)
@@ -214,7 +214,7 @@ cmd_install(){
   local mhz="${1:-$MHZ}" tmp=/tmp/.gb10-clock-cap.service
   cat > "$tmp" <<EOF
 [Unit]
-# GB10 GPU 时钟上限 —— 能效优化。依据与实测数据:docs/gb10-tuning-cn.md
+# GB10 GPU 时钟上限 —— 能效优化。依据与实测数据:docs/reference/gb10-tuning.md
 # ⚠️ 两台必须对称(TP=2 锁步);⚠️ nvidia-smi 无字段可报告锁是否生效,
 #    验证只能用 \`make clock-cap-verify\`(有负载时读 clocks.current.sm)。
 Description=GB10 GPU clock cap (${mhz} MHz) for energy efficiency

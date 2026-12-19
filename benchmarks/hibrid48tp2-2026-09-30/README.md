@@ -167,7 +167,7 @@ prompt 上传走 DERP(当天 ~40 KB/s),TTFT 被整段高估 —— **留着当�
 - 启动不变量(KV 池 2,450,356 / 每 rank 51 GiB / ~4 min)逐字相同 —— 达到。
 - c1–c32 的 tok/s 低 8–15%,但**引擎步速度与上游持平或更快**(20.4 对 20.9,c8 起反而
   快 7–11%);差额全在每步收下的 token 数(4.0–4.1 对上游 4.7–4.9)—— 投机解码的接受率
-  由内容决定(`docs/benchmarking-cn.md`),我们的 prompt 不是上游那份(上游 harness 在其
+  由内容决定(`docs/reference/benchmarking.md`),我们的 prompt 不是上游那份(上游 harness 在其
   私有 repo 里,拿不到)。这一条是**推断**:没有用上游原 prompt 复测过。
 
 ## 还欠的

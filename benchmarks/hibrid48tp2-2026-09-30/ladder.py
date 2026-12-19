@@ -6,7 +6,7 @@
 只改了三处:目标从环境变量读(不写死栈身份,见 stacks/README.md 规则 1)、
 档位可配、每档额外记 reasoning tokens(确认 thinking 真关了)并落一份 JSON。
 
-遵守 docs/benchmarking-cn.md:
+遵守 docs/reference/benchmarking.md:
    - 非流式(流式数的是 steps/s)
    - 先热身(冷+闲置衰减约 30%)
    - 回答够长(短回答被开销压顶):max_tokens=400

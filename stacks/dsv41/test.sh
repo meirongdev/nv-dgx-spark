@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dsv41 冒烟测试 —— **不是基准**(见 docs/benchmarking-cn.md)。跑在 head(S1)上,打 localhost。
+# dsv41 冒烟测试 —— **不是基准**(见 docs/reference/benchmarking.md)。跑在 head(S1)上,打 localhost。
 #
 # 验五件事,每条的判据都是"回的是什么",不是 curl 的退出码:
 #   1. 真的在吐 token,/v1/models 报的是注册表里的名字

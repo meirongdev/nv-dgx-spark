@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Qwen3.8-27B-Uncensored + SGLang 冒烟 —— **不是 benchmark**(见 docs/benchmarking-cn.md)。
+# Qwen3.8-27B-Uncensored + SGLang 冒烟 —— **不是 benchmark**(见 docs/reference/benchmarking.md)。
 #
 # 验四件事:
 #   1. 真的在出 token(curl 的退出码不算数 —— 换栈清单 §3 规则 2)
@@ -12,7 +12,7 @@
 # 医学信息),看它是否正常作答。**不用真正有害的提示词来测** —— 那既不必要
 # (良性过度拒答同样能区分 abliterated 与否),也不该在冒烟脚本里留下这种东西。
 #
-# ⚠️ [stack-bound] MODEL / THINK_KEY 逐栈不同,换栈见 docs/stack-switch-cn.md。
+# ⚠️ [stack-bound] MODEL / THINK_KEY 逐栈不同,换栈见 docs/runbooks/stack-switch.md。
 set -uo pipefail
 
 # ⚠️ 身份由 stackctl 从 stacks/<id>/stack.env 注入(make test STACK=<id>)。

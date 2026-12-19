@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# GLM-5.3-Flash EXL3 冒烟测试 —— **不是 benchmark**(见 docs/benchmarking-cn.md)。
+# GLM-5.3-Flash EXL3 冒烟测试 —— **不是 benchmark**(见 docs/reference/benchmarking.md)。
 # 目的:换栈后确认「真的在出 token」+ 把本栈三个与别栈不同的语义验一遍。
 #
 # ⚠️ **[stack-bound]** —— MODEL / EFFORT_KEY / COT_FIELD 都是本栈专属,
-#    换栈时见 docs/stack-switch-cn.md。本栈与另外两个栈**三处都不同**:
+#    换栈时见 docs/runbooks/stack-switch.md。本栈与另外两个栈**三处都不同**:
 #
 #    | | V4-Flash | Flash-Next | **GLM-5.3-Flash EXL3** |
 #    |---|---|---|---|
@@ -55,7 +55,7 @@ echo "--- /v1/models ---"
 served=$(curl -s -m 15 "$URL/models" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null)
 if [ "$served" != "$MODEL" ]; then
   echo "FAIL: /v1/models 报的是 '${served:-<无响应>}',本脚本要测的是 '$MODEL'"
-  echo "      换栈后忘了改 MODEL? 见 docs/stack-switch-cn.md 第 2 层。"
+  echo "      换栈后忘了改 MODEL? 见 docs/runbooks/stack-switch.md 第 2 层。"
   exit 1
 fi
 echo "served_model_name = $served  OK"

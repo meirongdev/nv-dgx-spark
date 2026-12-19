@@ -3,7 +3,7 @@
 #
 # ⚠️ 这个脚本存在的唯一理由是 **TP=2 两个 rank 必须拿到同一个 k**。
 # 手动改 ConfigMap 时漏掉 rank1,配置读起来完全正常 —— 而实验测的是一个
-# 两侧参数不一致的引擎。这正是 docs/stack-switch-cn.md 反复讲的那类静默失败,
+# 两侧参数不一致的引擎。这正是 docs/runbooks/stack-switch.md 反复讲的那类静默失败,
 # 所以这里 sed 完立刻数出现次数,数不对就退出、绝不 apply。
 #
 # 同时遵守本仓库的成对修改约定:stacks/qwen38fn/recipe.yaml(真相源)

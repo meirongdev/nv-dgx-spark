@@ -1,25 +1,8 @@
-# DGX Spark k3s 迁移设计文档
+# ADR: DGX Spark k3s + Cilium 编排层（已退役，回归纯 Docker）
 
-> 🗄️ **2026-09-20:k3s 与 Cilium 已从两台机器上彻底卸载,本文自此是纯历史记录。**
-> 不要照它执行任何步骤。两个跑在集群上的栈(`qwen38fn`、`v4flash`)同时从注册表
-> 删除,`adapter-k3s.sh`、`k8s/` 与各栈的 manifests 一并移除;`docker` 成为唯一
-> 运行时。保留本文是因为两件事仍然有用:一是**为什么当初要上 k3s**,二是
-> §6 那个被否决的 ClusterMesh 结论——它与编排器无关,将来再动念时不必重走。
-> 拆除过程本身(尤其是 Cilium 挂在 `tailscale0` 上的 tcx BPF 为什么必须显式摘掉)
-> 记在本文 §12。
->
-> 状态:**已执行完成**(2026-08-13 01:18 切换,生产已跑在 k3s 上)。
-> 实际执行与本文的偏差、以及演练推翻的一个关键假设,见 §4.7 和 §11。
-> ⚠️ **§6(ClusterMesh 对接)已被取代——该方案 2026-08-13 否决,不要照它执行。**
-> 本文"ClusterMesh-ready"的说法(目标 #2/#3、§4.2、§6)**不成立**:两台 Spark 是
-> **外部 tailnet(`kaixinhuang3307@`)的共享节点**,而 Tailscale 节点共享不携带
-> subnet route,§6.2 依赖的连通性方案封死。结论与实测证据见 homelab 仓库
-> `docs/decisions/dgx-clustermesh-not-adopted.md`。**迁移本身(§1–§5、§7、§11)
-> 不受影响**,仍是当前形态的依据。
-> 范围:把生产 DeepSeek-V4-Flash-0731 双节点 TP=2 栈从 systemd + eugr harness
-> 迁入单个双节点 k3s 集群(Cilium CNI),并为后续与 homelab 集群的
-> Cilium ClusterMesh 对接预留全部条件(**后半句已作废**,见上)。
-> 相关:现状 runbook `deepseek-v4-flash-cn.md`;基线 `benchmarks/bench-full-2026-08-05/`。
+> 日期：2026-08-12（迁移执行 2026-08-13；ClusterMesh 否决 2026-08-13；彻底卸载 2026-09-20）
+> 状态：❌ 已退役（2026-09-20 从两台机器彻底卸载 k3s 与 Cilium，回归纯 Docker + `Makefile` 驱动；不要照本文执行任何步骤）
+> 结论：保留本文仅用于两项长期资产——① 当初选型/拆除的实测依据（尤其 §12 中 Cilium 挂在 `tailscale0` 上的 tcx BPF 清理方法与 V4-Flash 硬事实）；② §6 否决 ClusterMesh 的结论（唯一真相源在 `~/projects/homelab/docs/decisions/dgx-clustermesh-not-adopted.md`）。随集群同步删除的 `qwen38fn`、`v4flash`、`adapter-k3s.sh` 与 `k8s/` 仅存于 git 历史；基线归档见 [`benchmarks/bench-full-2026-08-05/`](../../benchmarks/bench-full-2026-08-05/README.md)。
 
 ## 1. 目标与非目标
 

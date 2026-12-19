@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fndgx 冒烟 —— **不是 benchmark**(见 docs/benchmarking-cn.md)。
+# fndgx 冒烟 —— **不是 benchmark**(见 docs/reference/benchmarking.md)。
 #
 # 验五件事,每一件的判据都是「回来的产物」,不是 curl 的退出码:
 #   1. 真的在出 token

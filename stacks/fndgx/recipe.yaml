@@ -171,7 +171,7 @@ CTX实验:
 
   单流解码:
     # 非流式、temperature=0、enable_thinking=false、每项 3 次取热后中位
-    # (docs/benchmarking-cn.md 的三个坑:流式数的是 steps/s;冷+闲置衰减约 30%;短回答被开销压顶)
+    # (docs/reference/benchmarking.md 的三个坑:流式数的是 steps/s;冷+闲置衰减约 30%;短回答被开销压顶)
     # 两次量,一次在 500K+YaRN 下、一次在 262144 native 下。差别在跑间噪声内
     # (±1-2%),所以**降上下文对单流解码没有可辨别的影响**。
     # 三轮:500K+YaRN(限频)/ 262144 native(限频)/ 262144 native(解锁,当前)
@@ -202,7 +202,7 @@ CTX实验:
   # ⚠️ 已更正的一个错误结论(2026-09-20 当天):
   #    最初引用 smoke-test.sh 的 "10,665 tok / 7.20 s = 1,482 tok/s",并把它
   #    与上游的 2,400-2,900 对比,记成「差一半,原因不明」。那是**冷的、而且是
-  #    该 prompt 形状的第一次** —— docs/benchmarking-cn.md 早就写过这个坑
+  #    该 prompt 形状的第一次** —— docs/reference/benchmarking.md 早就写过这个坑
   #    (「第一次约慢 43%」),我照样踩了。1,482 × 1.43 ≈ 2,120,和重测的 2,297 吻合。
   #    教训:**上游发布的性能表默认是热的,拿冷数字去比是在比两件不同的事。**
   #    附带查证:确定性内核确实生效(引擎日志 `QSADET active: /opt/llm/kernel-det/_C_det.so`)。

@@ -110,7 +110,7 @@ defaults:            # 来自上游 .env.sample,未改
 #   只有 0.80 是稳的。
 #
 #   ⚠️ **"用高一点的值 + 靠系统自恢复"在这里不成立** —— memwatch 是**故意不自动
-#   恢复**的(scripts/mem-watch.sh 头注释 + docs/auto-mitigation-cn.md §3),
+#   恢复**的(scripts/mem-watch.sh 头注释 + docs/reference/auto-mitigation.md §3),
 #   为的是避免「stop → 内存松 → 又拉起 → 又掉」的抖动。所以 0.85 的实测结局
 #   不是"掉一下自己回来",是**栈停在那里等人跑 make memwatch-reset**。
 #   而这两台没有 BMC,真 OOM 要有人到机器跟前(2026-08-15,6.5 小时)。
@@ -192,6 +192,6 @@ defaults:            # 来自上游 .env.sample,未改
 #    解析的是 `main`。→ stacks/qwen38un/fetch-weights.sh 现在显式补写。
 #
 # 共同形状:四个里有三个的报错都指向"网络/repo id",真因却是挂载、引号、缓存布局。
-# 与 docs/stack-switch-cn.md §0 记的那一类同源 —— 失败路径长得不像真因。
+# 与 docs/runbooks/stack-switch.md §0 记的那一类同源 —— 失败路径长得不像真因。
 launch: |
   make run STACK=qwen38un     # = scp 包装脚本 + tmux 里跑 qwen38un-launch.sh

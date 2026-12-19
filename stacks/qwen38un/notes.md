@@ -55,7 +55,7 @@ produces a confident description — gotcha #9's shape).
 likely broken** (the image has no `torchcodec`, though the weights ship a video
 preprocessor — *a config file existing is not a working path*); and **visual
 quality is entirely unmeasured** — naming four colored squares is not reading a
-chart or a screenshot. `docs/clients-cn.md` §发图.
+chart or a screenshot. `docs/reference/clients.md` §发图.
 
 ✅ **`mem-fraction-static` is 0.80**, not upstream's 0.90 — and **0.85 is a tried
 and rejected middle step, not a safer-looking alternative.** Both lower values
@@ -75,7 +75,7 @@ reclaimed only 137 MiB. **Tune this against the steady value, never the boot one
 
 ⚠️ **"Use the higher value and let it self-recover" does not work here** — the
 watchdog is *deliberately* no-auto-restore (anti-thrash; `scripts/mem-watch.sh`
-header + `docs/auto-mitigation-cn.md`). At 0.85 the measured outcome is the stack
+header + `docs/reference/auto-mitigation.md`). At 0.85 the measured outcome is the stack
 **stopped and staying stopped** until someone runs `make memwatch-reset`.
 
 ✅ **memwatch verified resident, one instance** (2026-09-19 20:40, tmux session
@@ -144,7 +144,7 @@ across two stack switches. Nothing caught it because **both values return 200**.
 Now `medium`, replayed → 200. Generalize it: sending a real request proves the
 endpoint works, **not that the value you sent is the one you decided on.**
 ⚠️ **2026-09-20, a second drift of the same family, found the same way.** The
-client-cleanup section of `docs/clients-cn.md` described a `~/.codex` that did
+client-cleanup section of `docs/reference/clients.md` described a `~/.codex` that did
 not exist: it claimed `bifrost.config.toml` was deleted (it was not), that
 `[model_providers.bifrost]` was gone from every config (it was in `config.toml`),
 and it named four per-profile catalogs that were nowhere on disk. The actual

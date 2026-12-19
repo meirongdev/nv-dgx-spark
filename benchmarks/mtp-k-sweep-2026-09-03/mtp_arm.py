@@ -7,7 +7,7 @@ prompt / warm-up / best-of-2 全部复用 `bench_full.py`,所以 decode 那几�
 
 ## 为什么不直接用 bench_full.py 比 tok/s
 
-`docs/gb10-tuning-cn.md` §2 实测:这台机器上**单次 decode 测量的噪声地板是
+`docs/reference/gb10-tuning.md` §2 实测:这台机器上**单次 decode 测量的噪声地板是
 4.6%**,而本实验的预期效应量在 4-14% —— 直接比 tok/s 需要 n≥10 的**交错配对**。
 但 `num_speculative_tokens` 是启动参数,**改它必须重启引擎(8-11min),
 物理上无法交错**。照搬时钟上限那次的方法在这里行不通。
@@ -24,7 +24,7 @@ k 变大,每次 draft 提议更多 token,接受的也更多。
 
 `step/s` 仍受计时噪声影响,但 k 对它的作用机理明确且量级小:多一次 draft
 forward(单层 MTP)+ verify 批次多一个位置。decode 是带宽受限的
-(`gb10-tuning-cn.md` §2:砍频率 -26% 而 decode 无显著变化),所以 verify 多
+(`docs/reference/gb10-tuning.md` §2:砍频率 -26% 而 decode 无显著变化),所以 verify 多
 一个位置近乎免费,主要成本是那次 draft forward。
 
 于是即便 arm 之间无法交错,结论依然可判:**tok/step 的变化是硬的,step/s 的
@@ -33,7 +33,7 @@ forward(单层 MTP)+ verify 批次多一个位置。decode 是带宽受限的
 
 ## ⚠️ 三道 fail-closed 的闸
 
-`docs/stack-switch-cn.md` §3 的规则,这里逐条落实:
+`docs/runbooks/stack-switch.md` §3 的规则,这里逐条落实:
 
 1. **k 生效与否做行为验证,不读配置。** `Δdraft_tokens / Δdrafts` 必须精确等于
    目标 k。改了 ConfigMap 但忘了重启、或只重启了一个 rank —— 配置读起来都是对的,

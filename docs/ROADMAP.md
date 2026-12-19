@@ -1,0 +1,51 @@
+# DGX Spark Roadmap
+
+> Last updated: 2026-12-19
+> 本文只回答两件事：**还剩什么没做**，和**为什么不做 / 何时重评**。已完成记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **实施细节不写在这里**（R8 强制表格行 ≤ 300 字符）：每条只写现状、卡点与下一步，展开看链接文档。
+
+## 开放项
+
+> ⚠️ **编号是稳定标识，不是序号**：关闭项留空号，不重编或复用。
+
+| # | 项目 | 说明 |
+|---|---|---|
+| 1 | **`dsv411214` 质量评测（aider-polyglot）** | `dsv411214` 吞吐与 128K Needle 基准已于 2026-12-19 实测补齐（[基准](../benchmarks/dsv411214-2026-12-19/README.md)）；自 V4-Flash（82.4%）后再无 aider-polyglot 编码质量跑分，待补测 |
+| 2 | **`dsv411214` 并发与长上下文观测** | 12-19 起 `PARALLEL=4` + `2M` KV 池（4 路每路 512K；spark-attic 借出显示保留区，加载完余量 S1 7.8 / S2 6.8 GiB）。待看稳态余量，再决定是否加到 2.5M；同时观察线上并发和 session cache 命中（[notes](../stacks/dsv411214/notes.md)） |
+| 3 | **S2 供电故障定位与电源侧自愈** | S2 分别于 08-15、11-15（13h 内两次）带载硬断电，无 BMC/WoL；已重装双机 2,200 MHz 限频。待办：对调 S1/S2 适配器确认故障归属；评估智能插座/PDU + BIOS always-on（[复盘](records/2026-08-15-s2-power-loss.md)） |
+| 5 | **客户端与 homelab LiteLLM 对齐 `dsv411214`** | 机器 B（`mbpm5.local`）Qwen Code 已切 `DeepSeek-V4.1-Flash-1214` 并实发验证；机器 A（`Matthews-MacBook-Pro`）、codex `dgx` profile 及 homelab LiteLLM `dgx/main` 路由待同步（[clients.md](reference/clients.md)） |
+| 6 | **重部署 `node_exporter` 补盘指标** | `playbooks/node-exporter-deploy.yml` 已含 `--path.rootfs=/host`，线上容器尚未重跑致 homelab 缺 `node_filesystem_size_bytes`。动作：停服务窗口或确认无影响后跑 `make node-exporter-deploy` |
+| 7 | **清理已删旧栈残留镜像（~100 GB）** | `vllm-qwen38fn:latest` 与 `vllm-node-dsv4:*` 仍留在节点 Docker 中；磁盘紧时优先删，但注意它们是最后副本（[k3s-orchestrator-retired.md](decisions/k3s-orchestrator-retired.md)） |
+| 8 | **`scripts/mem-floor.sh` 去硬编码** | 脚本仍写死已删栈名 `MODEL=qwen38-flash-next`；下次调内存旋钮前改为从 `stacks/PRIMARY` 读取或接收参数（[scripts/README.md](../scripts/README.md)） |
+| 9 | **DGX OS 7.5 → 7.6（内核 7.0 / 驱动 580.196.07，约 540 个包）** | 不为性能（引擎 CUDA/NCCL 在镜像里），为安全修复。要重启而且没有 BMC，等有人在机房再做；必须带 `kho=off`，装完重新验证 spark-attic，顺便对齐宿主 `libnccl2`（[SOP](runbooks/host-maintenance.md)） |
+
+### 已知问题（不阻塞，长期留意）
+
+- **Docker 形态缺「零进展 liveness 探针」**：k3s 卸载后，僵死 TP 组不再自动重启，需靠真实生成超时暴露（[gotchas.md](reference/gotchas.md) #1）。
+- **`glm53` / `qwen38un` 无独立 runbook**：仅有 `recipe.yaml` + `notes.md`，从零复现成本高于 `qwen38` / `fndgx`。
+- **`scripts/test-preflight.sh` 依赖 `glm53` 夹具**：若将来移除 `glm53`，须替换为其他 TP=2 栈或合成夹具以保双节点互斥覆盖。
+
+---
+
+## 不做 / 已否决
+
+| 项目 | 结论 |
+|---|---|
+| k3s + Cilium 编排层 | 2026-09-20 彻底卸载回归纯 Docker：维护成本高于收益，且 Cilium tcx BPF 曾挂死 `tailscale0`（[决策](decisions/k3s-orchestrator-retired.md)） |
+| Cilium ClusterMesh 对接 homelab | 2026-08-13 否决：两台 Spark 是外部 tailnet 共享节点，不携带 subnet route（详见 homelab `docs/decisions/dgx-clustermesh-not-adopted.md`） |
+| 容器 cgroup 内存上限 | 2026-08-15 否决：实测 GB10 ~100 GB 统一内存绕过 pod/container cgroup，设高空转、设低误杀（[auto-mitigation.md](reference/auto-mitigation.md)） |
+| 论坛 0731 DSpark 1M NVFP4-KV 配方 | 2026-08-05 否决：实测 7,606 vs 7,424 B/tok 不省内存，且锁死旧 vLLM + 15 个手工 overlay（[benchmarking.md](reference/benchmarking.md)） |
+| 第二根 QSFP 线 / CX7 双轨提速 | 实测 +0.17% 零收益；TP=2 交换峰值 7.3 Gb/s（~6% x4），受延迟限制非带宽限制（[gb10-tuning.md](reference/gb10-tuning.md)） |
+| `dsv41` T3 1 GiB prompt cache | 2026-11-17 撤回：常态压低 S1 余量 ~0.5 GiB，成为 11-17 误停诱因之一（[tuning-cn.md](../stacks/dsv41/tuning-cn.md)） |
+| `dsv41` T5 强制禁用客户端 `effort=max` | 2026-11-16 用户否决：由客户端自行选择思考档位（[tuning-cn.md](../stacks/dsv41/tuning-cn.md)） |
+| 刷 ConnectX-7 固件 / 开 swap / 开 `irqbalance` | 均已实测或有社区硬故障证据，维持基线不动（[gb10-tuning.md](reference/gb10-tuning.md)） |
+
+### 待重评（触发条件登记）
+
+> ☠️ **否决不是永久的，触发条件写清才不会遗忘**（`make docs-health` 汇报 `⏳` 条目）。
+
+| 条目 | 触发条件 | 现状 |
+|---|---|---|
+| 4-bit sparse-MLA KV（替代方案） | 新上游方案启动日志实测 KV 占用 `< 6,000 B/tok` 且无需冻结老 runtime | ✅ 结论有效（[benchmarking.md](reference/benchmarking.md)） |
+| `dsv41` T4 网关健康检查超时 30s→90s | S2 供电根治后，且网关健康表仍有显著误判超时 | ⏸ 暂缓（[tuning-cn.md](../stacks/dsv41/tuning-cn.md)） |
+| 重建集群编排器（k8s/LWS） | 节点数超过 2 台或需要多服务编排调度 | ✅ 结论有效（[k3s-orchestrator-retired.md](decisions/k3s-orchestrator-retired.md)） |

@@ -100,7 +100,7 @@ words are "claiming it trades prefill for KV". Host headroom is ~13%.
 ⚠️ **A wrong conclusion was published here for about an hour**: "prefill 1,482
 tok/s, gap to upstream unexplained". That was a **cold, first-of-its-shape**
 request compared against upstream's warm table — the exact trap
-`docs/benchmarking-cn.md` documents ("first request at a new prompt shape is ~43%
+`docs/reference/benchmarking.md` documents ("first request at a new prompt shape is ~43%
 slow"; 1,482 × 1.43 ≈ 2,120). **Upstream perf tables are warm; quoting a cold
 number against one compares two different things.**
 

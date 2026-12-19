@@ -7,7 +7,7 @@
 #
 # 为什么不让上游 prepare.sh 自己下:
 #   - 节点到不了 huggingface.co(gotcha #8);hf-mirror 对大 LFS 会 reset
-#     (docs/china-network-mirrors-cn.md)。大文件只能走 ModelScope。
+#     (docs/reference/china-network-mirrors.md)。大文件只能走 ModelScope。
 #   - ModelScope 不带 HF 的 commit SHA,所以「把目录命名成 45ee5d0f…」只是**断言**。
 #     本脚本用 weights-manifest.json(2026-11-14 从 HF API 取的那两个 revision 的逐文件
 #     size + LFS sha256 + git blob oid)把断言变成检查:**每一片都做 sha256**,

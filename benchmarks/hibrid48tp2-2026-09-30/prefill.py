@@ -3,7 +3,7 @@
 
 每个尺寸发两次,每次最前面插不同的 uuid(前缀缓存一个 token 都命中不了;回包里的
 cached_tokens 也记下来核对)。第一次是"该形状首发",第二次是"同形状暖" ——
-docs/benchmarking-cn.md:首发新形状会慢 ~43%,必须说明引用的是哪一个。
+docs/reference/benchmarking.md:首发新形状会慢 ~43%,必须说明引用的是哪一个。
 max_tokens=1 + 非流式,于是总延迟 ≈ TTFT;prefill tok/s = prompt_tokens / 延迟。
 同时每 3 s 采两台 MemAvailable(长 prefill 的主机内存在别的栈上是超线性的)。
 

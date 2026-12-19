@@ -9,7 +9,7 @@
 #
 # 判据取 run-arm.sh 打印的退出码行,不是"日志里有没有出现数字" ——
 # mtp_arm.py 在判废时也会打印前面几行 tok/s(它们是真实测量,只是被污染了),
-# 靠 grep 数字会把废数据当成功。docs/stack-switch-cn.md §3 规则 2。
+# 靠 grep 数字会把废数据当成功。docs/runbooks/stack-switch.md §3 规则 2。
 set -uo pipefail
 
 PREV_OUT="${1:?用法: chain-next.sh <上一个任务的输出文件> <下一个 k>}"

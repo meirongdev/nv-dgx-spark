@@ -38,7 +38,7 @@
 ⚠️ **Never restart a single rank of a TP=2 stack** — it leaves the survivor hung
 in collectives while `/health` and `/v1/models` still return 200. This is a
 property of TP=2, not of any one engine, and `make restart` is the only safe
-path. Gotcha #1 in `docs/gotchas-cn.md`. **It applies to the primary again**
+path. Gotcha #1 in `docs/reference/gotchas.md`. **It applies to the primary again**
 (`hibrid48tp2`, since 2026-09-30) as well as to `glm53`.
 
 ## History

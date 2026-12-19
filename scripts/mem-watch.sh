@@ -2,7 +2,7 @@
 # ============================================================
 # mem-watch.sh — 宿主机级内存看门狗(防 V4-Flash 整机 OOM)
 #
-# 为什么要有它(2026-08-15 实测,见 docs/auto-mitigation-cn.md §2):
+# 为什么要有它(2026-08-15 实测,见 docs/reference/auto-mitigation.md §2):
 #   GB10 统一内存上,vLLM 预占的 ~100GB(权重+KV)会**绕过容器 cgroup**——
 #   容器 cgroup 只记 ~18GiB,节点却用了 107Gi。因此 k8s 的 resources.limits.memory
 #   兜不住真正会搞崩整机的那个 100GB;只有**节点级 available 内存**看得见它。

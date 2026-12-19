@@ -1,11 +1,12 @@
 # 栈注册表 —— 加一个模型要做什么
 
 > **一句话:新建 `stacks/<id>/`,填一份 `stack.env`。既有文件一个都不用改。**
+> 局部 Agent 约束见 [AGENTS.md](AGENTS.md)；现役栈全表与回滚陷阱见 [docs/reference/stacks.md](../docs/reference/stacks.md)。
 
 这个目录是本仓库对同一个问题的第三次回答。前两次是「记得改这 8 个地方」
-和「照着 `docs/stack-switch-cn.md` 逐行走」—— 两次都失败了,因为这一类改漏
+和「照着 [`docs/runbooks/stack-switch.md`](../docs/runbooks/stack-switch.md) 逐行走」—— 两次都失败了,因为这一类改漏
 **不报错**:工具照常返回一个看起来完全正常的结果,只是那个结果是错的
-(三次事故的经过见 `docs/stack-switch-cn.md` §0)。
+(四次事故的经过见 [`docs/reference/gotchas.md`](../docs/reference/gotchas.md) #9)。
 
 所以现在栈的身份不再散落在工具里,而是集中成数据:
 
@@ -125,7 +126,7 @@ make test      STACK=<id>    # 含身份闸门:/v1/models 必须报出 STACK_MOD
 | `scripts/gb10-clock-cap.sh` | 同上,verify 的 model/port/思考 kwarg 全从注册表取 |
 | `scripts/qwen-model-switch.sh` | 目标列表 = 注册表,`--help` 现场列出来 |
 | 各栈的 preflight | 互斥是**遍历注册表**得出的,不是手写名单 —— 新栈一落地,所有既有栈自动开始检查它 |
-| `AGENTS.md` / `README.md` / `docs/clients-cn.md` 的表格 | `make stack-table` 生成,`make stack-check` 校验 |
+| `AGENTS.md` / `README.md` / `docs/reference/stacks.md` / `docs/reference/clients.md` 的生成区 | `make stack-table` 生成,`make stack-check` 校验 |
 
 ---
 

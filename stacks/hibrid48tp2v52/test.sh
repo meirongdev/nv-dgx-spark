@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hibrid48tp2v52 冒烟测试(hibrid48tp2/test.sh 的副本,只改 KIT 路径和标题)—— **不是基准**(见 docs/benchmarking-cn.md)。
+# hibrid48tp2v52 冒烟测试(hibrid48tp2/test.sh 的副本,只改 KIT 路径和标题)—— **不是基准**(见 docs/reference/benchmarking.md)。
 # 前四项与 stacks/hibrid48/test.sh 相同(同一 checkpoint、同一 reasoning parser,
 # 但换了引擎构建 —— 语义必须重新实测,不能照抄);第 5 项是双机才有的。
 #

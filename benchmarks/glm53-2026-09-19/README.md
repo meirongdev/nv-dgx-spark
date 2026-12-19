@@ -36,7 +36,7 @@ MiaAI-Lab 配方，**docker 部署,不在 k3s 里**）。这是换栈当天的�
 ## 方法与三个必须说明的差异
 
 所有请求 `temperature=0`、**非流式**、token 数取服务端 `usage`
-（流式数的是 step 不是 token —— `docs/benchmarking-cn.md` 陷阱 #1）。
+（流式数的是 step 不是 token —— `docs/reference/benchmarking.md` 陷阱 #1）。
 
 1. ⚠️ **本栈没有"关闭 thinking"。** 上游那张 decode 表写的是 "thinking off"，
    但这个 chat template 上**不存在**等价物:不传 `reasoning_effort` 渲染成
@@ -176,7 +176,7 @@ ssh admin@100.97.87.120 'LEVELS="8000 16000 32000" bash /tmp/glm53-prefill.sh'
 ⚠️ **别直接用 `benchmarks/bench-full-2026-08-05/bench_full.py` 测本栈** ——
 它硬编码的是 V4-Flash 的 model 名和 `thinking` kwarg，对 GLM 是第三套语义
 （`chat_template_kwargs.reasoning_effort`，CoT 在 `reasoning` 字段，且无法关闭），
-照跑会**静默**测错。见 `docs/stack-switch-cn.md` 第 2 层。
+照跑会**静默**测错。见 `docs/runbooks/stack-switch.md` 第 2 层。
 
 原始输出:`raw-2026-09-19.log`。
 

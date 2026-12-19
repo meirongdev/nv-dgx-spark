@@ -12,7 +12,7 @@
 #
 # 2. **源是 ModelScope,不是 HF/hf-mirror。**
 #    两台节点都**没有装 hf CLI**(2026-09-19 实测),所以 start.sh 自己的
-#    download_weights() 走不通;docs/china-network-mirrors-cn.md 也明确写了
+#    download_weights() 走不通;docs/reference/china-network-mirrors.md 也明确写了
 #    hf-mirror 对大 safetensors 会 connection reset,不要用它下大权重。
 #
 # ⚠️ **ModelScope 是镜像,不携带 HF 的 commit SHA。**
@@ -20,7 +20,7 @@
 #    —— 这一步本身是**断言**,不是证明。所以本脚本用 glm53-weights-manifest.json
 #    (2026-09-19 从 HF API 取的该 revision 逐文件字节数)对 120 个分片做
 #    **逐文件大小核对**,把断言变成检查。任何一片对不上就硬失败。
-#    这是本仓库反复吃亏的那一类静默错配 —— 详见 docs/stack-switch-cn.md §3。
+#    这是本仓库反复吃亏的那一类静默错配 —— 详见 docs/runbooks/stack-switch.md §3。
 #
 # 幂等:modelscope download 自带续传,rsync 增量,随时可重跑。
 # 建议在 tmux 里跑(SSH 走 DERP 中继,会掉线)。

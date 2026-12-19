@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hibrid48 冒烟测试 —— **不是基准**(见 docs/benchmarking-cn.md)。
+# hibrid48 冒烟测试 —— **不是基准**(见 docs/reference/benchmarking.md)。
 #
 # 验四件事,每条的判据都是"回的是什么",不是 curl 的退出码:
 #   1. 真的在吐 token

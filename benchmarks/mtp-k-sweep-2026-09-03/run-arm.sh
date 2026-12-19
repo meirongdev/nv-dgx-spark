@@ -28,7 +28,7 @@ if [ "$(date +%s)" -ge "$deadline" ]; then
 fi
 
 # 冷引擎首个请求会触发 Triton JIT(启动日志里那批 _qsa_*_kernel 警告),
-# 且 benchmarking-cn.md 记录过"冷 + 空闲衰减 ≈30% 且无声" —— mtp_arm.py 的
+# 且 docs/reference/benchmarking.md 记录过"冷 + 空闲衰减 ≈30% 且无声" —— mtp_arm.py 的
 # warm() 会处理,这里只需保证它确实跑到。
 echo "=== 测量 arm k=$K ==="
 $SSH "cd $REMOTE && URL=http://localhost:8000/v1 MODEL=qwen38-flash-next \

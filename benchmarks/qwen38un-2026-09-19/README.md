@@ -33,7 +33,7 @@
 ## 方法
 
 `temperature=0`、**非流式**、token 数取服务端 `usage`（流式数的是 step，
-`docs/benchmarking-cn.md` 陷阱 #1）。三个脚本在本目录，与
+`docs/reference/benchmarking.md` 陷阱 #1）。三个脚本在本目录，与
 `benchmarks/glm53-2026-09-19/` 的同名脚本**同一套方法**，只换模型名和思考 kwarg。
 
 ⚠️ **本栈是第五套思考语义**，而且是 GLM 之后第一个**能真正关掉 thinking** 的：

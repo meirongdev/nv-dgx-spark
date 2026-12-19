@@ -110,8 +110,23 @@ def t_clients(rs, prim):
                 "不要手改这里,改注册表。")
     return "\n".join(rows)
 
-TABLES = {"stacks": t_stacks, "clients": t_clients}
-TARGETS = [("AGENTS.md", "stacks"), ("README.md", "stacks"), ("docs/clients-cn.md", "clients")]
+def t_primary(rs, prim):
+    s = rs[prim]
+    gpu = s.get("STACK_GPU_NODES") or s["STACK_HEAD"]
+    return (
+        f"> **当前主力栈**：`STACK={prim}`（{s['STACK_NAME']}）· "
+        f"`{s['STACK_HEAD']}:{s['STACK_PORT']}` · served name `{s['STACK_MODEL']}` · "
+        f"`{s.get('STACK_ENGINE','?')} / {s['STACK_RUNTIME']}` · GPU 节点 `{gpu}`"
+        f"（由 `make stack-table` 生成，全表见 [docs/reference/stacks.md](docs/reference/stacks.md)）"
+    )
+
+TABLES = {"primary": t_primary, "stacks": t_stacks, "clients": t_clients}
+TARGETS = [
+    ("AGENTS.md", "primary"),
+    ("README.md", "stacks"),
+    ("docs/reference/stacks.md", "stacks"),
+    ("docs/reference/clients.md", "clients"),
+]
 
 def apply(write):
     rs, prim = registry(), primary()

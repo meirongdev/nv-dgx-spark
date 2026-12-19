@@ -9,8 +9,8 @@
 >
 > **上下文用原生 262144**,不是原配方 YaRN 外推的 1M(2026-08-15 改),理由见 §5.5。
 >
-> 相关:S2 死机事故与恢复流程已拆到 `docs/s2-outage-2026-08-15-cn.md`;
-> 客户端接入统一见 `docs/clients-cn.md`(本文原 §6 已并入那里,不再重复维护)。
+> 相关:S2 死机事故与恢复流程已拆到 `docs/records/2026-08-15-s2-power-loss.md`;
+> 客户端接入统一见 `docs/reference/clients.md`(本文原 §6 已并入那里,不再重复维护)。
 
 ```bash
 make run    STACK=qwen38      # 起栈(约 220 秒)
@@ -86,7 +86,7 @@ snapshot_download("unsloth/Qwen3.8-27B-NVFP4", local_dir="/home/admin/models/Qwe
 ```
 
 > 用 `local_dir=` 而不是 `cache_dir=`,直接写真实文件,
-> 规避 HF-cache 绝对符号链接在容器内解析失败的老坑(见 docs/gotchas-cn.md #6)。
+> 规避 HF-cache 绝对符号链接在容器内解析失败的老坑(见 docs/reference/gotchas.md #6)。
 > 下载后可用 `find <dir> -type l` 确认无符号链接。
 
 ### 3.2 镜像(daocloud 镜像站)
@@ -187,13 +187,13 @@ flag 留着无害但没作用。
 > 这条其实早就记在本 repo 里了 —— 退役栈文档的"Qwen3 系列"gotcha 就写着
 > *reasoning parser `qwen3`(CoT 在 `.choices[0].message.reasoning`,答案在
 > `.content`)*。**Qwen3.8 沿用同一套。** 那份文档已随退役栈删除,结论现收在
-> [gotchas-cn.md](../../docs/gotchas-cn.md#9-跨栈标识写死后会静默失效cot-字段kwarg-名model-名) #9.1。
+> [gotchas.md](../../docs/reference/gotchas.md#9-跨栈标识写死后会静默失效cot-字段kwarg-名model-名) #9.1。
 
 `/v1/responses` 路径不受影响:CoT 走 `type:"reasoning"` 的输出项(codex 用的是这条)。
 
 ### 5.3 `docker run` 会注入代理
 
-同 docs/gotchas-cn.md #4 记的老坑:`~/.docker/config.json` 的 `proxies.default` 是**客户端**配置,
+同 docs/reference/gotchas.md #4 记的老坑:`~/.docker/config.json` 的 `proxies.default` 是**客户端**配置,
 会给每个 `docker run` 注入 `HTTP(S)_PROXY`。本栈从本地路径加载模型不需要外网,
 但如果代理是死的,某些库的 phone-home 会卡住。启动脚本里已显式清空,并加了
 `HF_HUB_OFFLINE=1` / `TRANSFORMERS_OFFLINE=1`。
@@ -239,7 +239,7 @@ KV 1,870,754 tokens / 并发 7.14×,加载 ~200s。
 
 ## 6. 客户端接入
 
-已统一到 **`docs/clients-cn.md`**(2026-08-15 从 CLAUDE.md 拆出,是当前唯一事实源),
+已统一到 **`docs/reference/clients.md`**(2026-08-15 从 CLAUDE.md 拆出,是当前唯一事实源),
 本文原来的 §6/§6.1/§6.2/§6.3 与它重复且更旧,2026-09-19 拆分时删除。
 
 切换启动默认:

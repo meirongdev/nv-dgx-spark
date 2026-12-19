@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fndgx 单流解码 —— 按 docs/benchmarking-cn.md 的三条避坑:
+# fndgx 单流解码 —— 按 docs/reference/benchmarking.md 的三条避坑:
 #   1. 不用流式(流式数的是 steps/s,不是 tok/s)
 #   2. 先热身再计(冷 + 闲置衰减约 30%,静默)
 #   3. 回答要够长(短回答被开销压顶)

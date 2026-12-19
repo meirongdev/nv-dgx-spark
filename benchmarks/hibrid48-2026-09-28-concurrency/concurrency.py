@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hibrid48 并发梯子。遵守 docs/benchmarking-cn.md:
+"""hibrid48 并发梯子。遵守 docs/reference/benchmarking.md:
    - 非流式(流式数的是 steps/s)
    - 先热身(冷+闲置衰减约 30%)
    - 回答够长(短回答被开销压顶):max_tokens=400

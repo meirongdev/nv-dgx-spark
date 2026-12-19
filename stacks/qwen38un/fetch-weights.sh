@@ -14,7 +14,7 @@
 #
 # 源:**hf-mirror + token**。HF 直连在 DGX 上不通;主权重是 gated(auto),
 # 需要账号先在模型页点过 "Agree and access repository",再配 HF_TOKEN。
-# ⚠️ hf-mirror 在 20 GiB 量级上**一定会断**(docs/china-network-mirrors-cn.md),
+# ⚠️ hf-mirror 在 20 GiB 量级上**一定会断**(docs/reference/china-network-mirrors.md),
 #    所以这里是「断了就续、续到齐为止」的循环,不是一次性调用。
 #
 # 幂等:snapshot_download 自带断点续传,随时可重跑。建议放 tmux。

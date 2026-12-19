@@ -15,7 +15,7 @@ checkpoint:`RadixArk/Qwen3.8-Flash-Next-NVFP4`(NVIDIA 那份从节点上下不�
 因为效应量和噪声差不多。这里 decode 的差(+1.5~1.7%)**不构成结论**;
 prefill 和 c4 的差大得多,可信度高一些,但仍非配对测。
 
-⚠️ 先读 `docs/benchmarking-cn.md`。本目录的三个脚本都按它的三条避坑写:
+⚠️ 先读 `docs/reference/benchmarking.md`。本目录的三个脚本都按它的三条避坑写:
 非流式、先热身、回答够长。
 
 脚本:`decode.sh`(单流)、`prefill.sh`、`concurrency.py`(并发梯子)、
@@ -134,7 +134,7 @@ c8 = 112.4,c12 = 111.1,c16 = 113.1 —— 聚合**不再增长**,只有延迟在
 ### 一条读数提醒
 
 c1 的 44.5 tok/s 别单独引用:那一轮只生成了 166 token(第一道题答得短),
-**短回答被开销压顶**(`docs/benchmarking-cn.md` 的三个坑之一)。
+**短回答被开销压顶**(`docs/reference/benchmarking.md` 的三个坑之一)。
 单流要看 §1 那张表 —— 它强制 700 token。
 
 ---

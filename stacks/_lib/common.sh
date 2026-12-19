@@ -5,7 +5,7 @@
 # 为什么存在:在此之前,「当前主力栈是谁」这个事实被写死在 ~8 个地方
 # (Makefile 的 ifeq 阶梯、mem-watch.sh 的 WATCH_* 默认值、gb10-clock-cap.sh 的
 # MODEL/PORT/CHAT_KWARGS、qwen-model-switch.sh 的 case 分支、三份文档的表格),
-# 而**每一处改错都不报错**。docs/stack-switch-cn.md §0 记了同形状的三次事故。
+# 而**每一处改错都不报错**。docs/runbooks/stack-switch.md §0 记了同形状的三次事故。
 #
 # 现在只有一个事实源:stacks/<id>/stack.env,外加 stacks/PRIMARY 一行 id。
 # 所有工具从这里读,不再各自持有默认值。
@@ -23,7 +23,7 @@ REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 STACKS_DIR="$REPO_ROOT/stacks"
 
 # stack.env 必填字段。缺任何一个 → 拒绝加载(宁可起不来,也不要带着半个身份跑)。
-# 这条是 docs/stack-switch-cn.md §3 规则 5 的落地:一个分不清「通过」和
+# 这条是 docs/runbooks/stack-switch.md §3 规则 5 的落地:一个分不清「通过」和
 # 「根本没运行」的检查器比没有检查器更糟。
 STACK_REQUIRED_FIELDS="STACK_ID STACK_NAME STACK_RUNTIME STACK_MODEL STACK_PORT STACK_HEAD"
 

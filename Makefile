@@ -1,4 +1,4 @@
-.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
+.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check docs-check docs-health check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
 
 # Ansible inventory file
 INVENTORY := inventory.ini
@@ -177,7 +177,7 @@ node-exporter-deploy:
 		-e "node_exporter_port=$(NODE_EXPORTER_PORT)"
 
 # docker ps + a /metrics probe per host. Uses ssh (not ansible -a) to avoid the
-# Jinja2-eats-{{.Names}} trap with docker --format (docs/gotchas-cn.md #7).
+# Jinja2-eats-{{.Names}} trap with docker --format (docs/reference/gotchas.md #7).
 node-exporter-status:
 	@for h in $(HOSTS); do \
 		echo "=== $$h ==="; \
@@ -269,7 +269,7 @@ stacks:                    # 注册表一览(谁是主力、端口、served name
 
 # ---- 换主力栈 --------------------------------------------------------------
 # 「当前主力栈是谁」以前写死在 ~8 个地方,每一处改错都**不报错**
-# (docs/stack-switch-cn.md §0 记了同形状的三次事故)。现在只有 stacks/PRIMARY
+# (docs/reference/gotchas.md #9 记了同形状的四次事故)。现在只有 stacks/PRIMARY
 # 一处,其余全部从注册表推导 —— 这个目标负责改它并跑验收。
 switch:
 ifndef TO
@@ -278,15 +278,23 @@ endif
 	@bash scripts/stack-switch.sh $(TO)
 
 # ---- 注册表与文档的一致性 ---------------------------------------------------
-# stack-table 重新生成 AGENTS.md / README.md / docs/clients-cn.md 里的栈表格;
+# stack-table 重新生成 AGENTS.md / README.md / docs/reference/stacks.md / docs/reference/clients.md 的生成区;
 # stack-check 只校验不改写,不一致就**非 0 退出**。
-# 这是"文档静默过期"那一类事故的机械化防线:091b6e4 换了主力栈却一份文档都没动,
-# CLAUDE.md 因此在 24 小时里持续告诉每个 session 错误的主力栈。
+# docs-check 校验 docs/RULES.md(R2–R8、全仓链接/锚点、make 目标、SYNC 对账、Last updated)。
+# check 一次跑齐全部纯本地校验(不碰集群)。
 stack-table:
 	@python3 scripts/stack-table.py --write
 
 stack-check:
 	@python3 scripts/stack-table.py --check
+
+docs-check:
+	@python3 scripts/check-docs.py
+
+docs-health:
+	@python3 scripts/check-docs.py --health
+
+check: stack-check docs-check preflight-test memwatch-test
 
 # 互斥自检的回归(纯本地,探测打桩)。它守的是 gotcha #2 —— 两个栈抢同一份 GPU
 # 内存会 OOM 整机,而这两台没有 BMC。⚠️ 改 stacks/_lib/preflight.sh 之前必跑。

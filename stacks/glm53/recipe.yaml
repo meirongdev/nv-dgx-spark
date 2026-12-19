@@ -16,8 +16,8 @@ status: 阶段 A —— docker 跑通中,**尚未验证能启动**
 # 全量看 .env.example —— 我们只动了 6 行,其余一律上游默认(2026-09-19 的决定:
 # 「所有部署方式参照那个 github repo 的建议处理」)。
 #
-# 路线:阶段 A 先用 docker 按上游方式跑通;跑通后再做阶段 B(迁 k3s)。
-# 阶段 B 的映射分析见 docs/glm53-k3s-migration-cn.md(待写)。
+# 路线:阶段 A 先用 docker 按上游方式跑通;阶段 B(迁 k3s)随 2026-09-20 k3s 整体退役取消
+# (见 docs/decisions/k3s-orchestrator-retired.md)。
 
 upstream:
   repo: https://github.com/MiaAI-Lab/GLM-5.3-Flash-EXL3-2x-DGX-Sparks
@@ -108,7 +108,7 @@ env_delta:
 #
 # 本 kit 两个 QSFP 口都接着,四个 IB 设备(rocep1s0f0/f1, roceP2p1s0f0/f1);
 # 承载 NCCL 的是 192.168.200.x 所在的 enp1s0f0np0 → rocep1s0f0。
-# 第二条线的测试结论见 docs/gb10-tuning-cn.md §6—— 保持两根都插着。
+# 第二条线的测试结论见 docs/reference/gb10-tuning.md §6—— 保持两根都插着。
 
 # ---------------------------------------------------------------------------
 # 启动方式 —— ⚠️ **必须带 SKIP_BUILD=1**
