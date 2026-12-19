@@ -1,0 +1,98 @@
+# dsv411214 —— DeepSeek-V4.1-Flash-1214 EXL3 v3 2.92 bpw (mul1) on 2× DGX Spark
+# (MiaAI-Lab v1.4.5 双机 recipe, 上游 TensorFold 原生 Zig 引擎, TP=2)
+#
+# 本文件记录参数与选型理由；实际参数位于上游 scripts/config.sh + scripts/local.sh
+# (= stacks/dsv411214/local.sh)。
+
+upstream:
+  repo: MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks
+  tag: v1.4.5
+  commit: e3571c7a           # 2026-12-17 "feat(patches): add 0107-0110 and release v1.4.5"
+  on_head: /home/admin/dsv41-1214-recipe
+  engine: >-
+    上游 ashhart/TensorFold @ 83b5b7f186570f74066f31454b43f499d54a8628 (Zig 0.17.0, sm_121) +
+    109 个 GB10/TP2 补丁 (zig/patches-upstream/0001–0110) + xgrammar v0.2.8 (libtfgrammar.so) +
+    GPU vision/video sidecar (dsv41-vision)。
+    rank0 = tensorfold-dsv41 serve (OpenAI /v1/chat/completions, /v1/responses + Anthropic /v1/messages)，
+    rank1 = tf-dsv41 follow。跨节点解码走双轨 RoCEv2，DSpark 投机解码 + CopyDrafter + prediction。
+
+why_this_recipe: >-
+  2026-12-18 横向评估 2× DGX Spark 上的主要 DeepSeek-V4.1-Flash-1214 配方：
+  (1) MiaAI-Lab v1.4.5 (★715)：综合最优，同时支持 OpenAI /v1/responses (codex) 与 Anthropic /v1/messages
+      (含 adaptive thinking)、50 图+视频多模态 (且支持 VISION_ON_WORKER=1 卸载到 S2)、1M 上下文/1.5M KV 池、
+      驱动 R580/pytorch:26.07 兼容、EXL3 v3 2.92bpw 质量极高 (123 组 4K held-out KL=0.01014, Top-1=97.13%)，
+      且 EXL3 与 Engram 均在 ModelScope 有逐字节一致镜像；
+  (2) cglab-public/warpgrid v0.9.2 (EXL3 3.07bpw)：冷 prefill 领先 (4,029–4,146 tok/s) 且默认无损路由，
+      但仅实现 /v1/chat/completions（缺 /v1/responses 与 /v1/messages，无法直连 codex/Claude Code）、
+      3.07bpw 全驻留余量仅 1.67–2.32 GiB（对带桌面的 S1 偏紧）、且 3.07bpw 无 ModelScope 镜像；
+  (3) fly9i/spark-engine：原生官方 MXFP4/FP8 无损，但 TP=2 因 32% 冷专家走 NVMe 导致解码明显更慢
+      (prose c1 47.3 / c4 85.3 vs Mia 63.7 / 130.5 tok/s)，磁盘占 ~920 GiB/机且要求 head 无桌面；
+  (4) PenK1nG/DeepSeek-V4.1-Flash-1214-2x-DGX-Spark (TrellisMX 3.04bpw)：无预量化 HF 权重（需本地量化 4.5h+），
+      head 余量仅 ~1.28 GiB（memguard 768 MiB）且社区样本小 (★7)。
+
+weights:
+  checkpoint:
+    repo: Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
+    revision: deadcf390b3057d7d4b359ba26dc42fb9a071635
+    size: ~199 GiB / 41 片 safetensors (+ quantization_config.json 等共 46 个 LFS、20 个小文件)
+    quality: >-
+      上游 model card 123 组 4K held-out 评测 (Engram ON)：INT8 默认整体 KL=0.01014 / Top-1=97.13%，
+      Code KL=0.00369 (97.89%)，Parallel Tool Calls 99.01%。
+  engram:
+    repo: deepseek-ai/DeepSeek-V4.1-Flash-1214
+    revision: 1589ebaad349c28fa53ee02584ff0b48c1728522
+    files: [model-00047-of-00048.safetensors, model-00048-of-00048.safetensors, config.json, model.safetensors.index.json]
+    size: ~189.1 GiB 原始分片（1214 更新了两张 Engram 表，不可复用 1017；prepare.sh 按 rank 打包为各 ~94 GiB）
+  source: >-
+    ModelScope 直连下载到 S2，使用 stacks/dsv411214/weights-manifest.json（2026-12-18 从 HF API 提取）
+    对 46/46 模型 LFS 与 2/2 Engram LFS 逐文件校验 size + SHA-256，小文件校验 git blob SHA-1；
+    停旧栈后经 200G CX7 同步到 S1。
+
+image:
+  tag: tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9
+  base: nvcr.io/nvidia/pytorch:26.07-py3 (两台已有缓存 15b8de8baabe)
+  build_workaround: >-
+    S1 经 xray-144 访问 GitHub/storage.googleapis.com 超时，使用 stacks/dsv411214/build-image-local-git.sh：
+    在 Mac 预拉 TensorFold @ 83b5b7f1、xgrammar v0.2.8 (+submodules)、libjpeg-turbo 3.1.4.1、libwebp 1.6.0
+    以及 generate_assets.sh 所需的 triton-ref/triton-tools，经本机 172.17.0.1 git/http 服务 + 清华 APT/PyPI 喂给构建；
+    Dockerfile 内全部 commit SHA 与 SHA-256 校验照常执行，tag 与 tf.hash label 严格等于上游 image_hash()。
+
+local_deviations:   # 全在 stacks/dsv411214/local.sh
+  WORKER: admin@192.168.200.102
+  FABRIC_PEER: 192.168.200.102
+  MODEL_DIR: /home/admin/models/hf/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
+  WORKER_MODEL_DIR: /home/admin/models/hf/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
+  CONTAINER_NAME: dsv41-1214-exl3-tf    # 与旧 1017 容器 dsv41-1017-exl3-tf 隔离
+  STATE_DIR: "$HOME/.local/state/dsv41-1214-tensorfold"
+  PORT: 8000                            # 沿用主力栈端口
+  CONTEXT: 1048576                      # 原生 1M 上下文（上游默认）
+  POOL_TOKENS: 2097152                  # 2M 共享 FP8 MLA KV 池（3.50 GiB/rank；上游默认 1.5M，2026-12-19 装 spark-attic 后调大，4 并发每路 512K）
+  PARALLEL: 4                           # 4 并发流 + SESSION_SLOTS=1 全槽前缀缓存（上游默认）
+  VISION_ON_WORKER: 1                   # dsv41-vision 放 S2 经 CX7 通信，给 S1 腾出 ~1.5–2 GiB 余量
+  VISION_MALLOC_TUNING: 1               # 限制 vision sidecar glibc arena 驻留
+  LOOP_GUARD: 1                         # 自动闭合陷入逐字重复循环的思考块
+  PATH: 补 ~/.local/bin
+
+memory:
+  upstream_guard: "scripts/memguard.sh (双机 MemAvailable < 2.0 GiB 持续 4 s 或 < 1 GiB 立即停本 rank)"
+  repo_guard: "dgx-memwatch@dsv411214 (S1 systemd, warn 3% / crit 2% ×10，监控 S1+S2 作为第二道兜底)"
+  measured: >-
+    2026-12-19 实测（每 rank 权重 99.3 GiB + 1.5M KV 池 2.62 GiB @ 1,790 B/tok + S2 dsv41-vision）：
+    空载 S1 5.3–6.0 GiB / S2 5.4 GiB；全程 128K prefill + C=4 压测 155 次 2s 采样最低点
+    S1 4.28 GiB (max 5.80 GiB) / S2 3.80 GiB (max 4.59 GiB)，全程零告警/零 OOM。
+
+measured:
+  load: "首次启动 567.8s（含权重加载 333s、首次写盘 prepared 缓存 81s、Zig 校准 22.4s）；后续重启读 prepared 缓存"
+  smoke: >-
+    2026-12-19 make test + 容器内 PyAV 实测：/v1/models、thinking 开关与 reasoning_content 负验证、
+    /v1/responses 7 档 effort 全 200、/v1/messages (disabled+adaptive) 全 200、RoCE 360 tok 发送 256 MB、
+    validate.py 文本/思考/工具往返/S2 图像/21.8K 长上下文 (7.5s) 通过、容器内视频测试 ('Red at first, blue later.') 通过；
+    clock-cap-verify 双机对称 (head max=2177 mean=2169 / peer max=2190 mean=2179)。
+    注：validate.py concurrent==solo 逐字节比对 6/8 一致（EXPERT_TOPP=0.85 批量浮点舍入）。
+  throughput: >-
+    2026-12-19 S1 localhost 实测（warm, 2,200 MHz 限频，完整报告见 benchmarks/dsv411214-2026-12-19/README.md）：
+    tools/bench.py (T=0, 256 tok, thinking off) C=1 48.5–56.5 (中位 54.91; multi x1 55.72) / C=2 84.28 /
+    C=4 125.30 tok/s 聚合 (区间 123.6–129.6)；800-tok stream:false (T=0, thinking off) 内容谱：散文 53.2–55.6 /
+    代码 75.5–84.6 / 结构化 125.9–126.2 tok/s；T=1.0 top_k=20 thinking ON 散文 C=1 54.9–59.4 (中位 58.65, TTFT 253ms) /
+    C=4 115.4–126.8 (中位 118.6) tok/s；冷 prefill 2K 2,394 / 8K 2,825 / 32K 2,997 (峰 3,018) tok/s；
+    needle 8K/32K/128K 3/3 PASS (122.6K prefill 2,688 tok/s, TTFT 45.6s)。

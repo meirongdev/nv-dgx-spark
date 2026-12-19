@@ -25,8 +25,10 @@
 
 ## Operating notes
 
-- **Tuning backlog and baseline:** `tuning-cn.md` (each proposed change: evidence, how to apply and revert,
-  status). Re-measure with the same definitions: `python3 stacks/dsv41/traffic-report.py [--since 3h]`.
+- **Tuning backlog and baseline:** `tuning-cn.md` (T1 prefill cut-in & T2 `THINKING_BUDGET=16384`
+  adopted, T3 1 GiB prompt cache reverted 2026-11-17, T4 deferred, T5 rejected — see `tuning-cn.md`
+  for evidence, rollback, and latest numbers). Re-measure with the same definitions:
+  `python3 stacks/dsv41/traffic-report.py [--since 3h]`.
 - **dsv41** (primary since 2026-11-14) — upstream MiaAI-Lab recipe as-is under
   `/home/admin/dsv41-recipe/` on S1; `make run/stop/restart STACK=dsv41` wrap its
   `./start.sh` / `./stop.sh`, which move **both** ranks and start/stop memguard on
@@ -106,7 +108,7 @@ stopped 23:11, `DeepSeek-V4.1-Flash-1017 is now LIVE` 23:53 (**~42 min outage**)
   Not OOM (S2 MemAvailable 10.1 / 10.7 GiB at the last samples), not a software hang (journal
   ends mid-stream, S1's 200G carrier drops = the peer NIC lost power), not a logged thermal trip
   (96 °C on **both** boxes, ACPI critical is 104.8). Same signature as 2026-08-15
-  (`docs/s2-outage-2026-08-15-cn.md`). Response: GPU clock cap re-installed on both (2,200 MHz,
+  (`docs/records/2026-08-15-s2-power-loss.md`). Response: GPU clock cap re-installed on both (2,200 MHz,
   verified), stack restarted 17:32, `make test` green. ⏳ Open: swap S1/S2 power adapters to
   see whether the fault follows the adapter; whether the cap alone holds.
 - **2026-11-15 18:52 restart: dual rail + `POOL=1048576`.** Real traffic before it: 57

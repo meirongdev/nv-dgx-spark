@@ -5,11 +5,11 @@
     }
   },
   "model": {
-    "name": "DeepSeek-V4.1-Flash-1017",
+    "name": "DeepSeek-V4.1-Flash-1214",
     "generationConfig": {
       "timeout": 300000,
       "maxRetries": 8,
-      "contextWindowSize": 262144
+      "contextWindowSize": 1048576
     }
   },
   "permissions": {
