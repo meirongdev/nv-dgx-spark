@@ -1,0 +1,194 @@
+[
+ {
+  "key": "menu_File",
+  "x": 28,
+  "y": 15,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": true,
+  "box": [
+   8,
+   4,
+   56,
+   24
+  ],
+  "tok": 83,
+  "wall": 3.9
+ },
+ {
+  "key": "tb_Print",
+  "x": 302,
+  "y": 56,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   264,
+   38,
+   340,
+   70
+  ],
+  "tok": 161,
+  "wall": 5.1
+ },
+ {
+  "key": "tb_Undo",
+  "x": 300,
+  "y": 57,
+  "via": "tool",
+  "hit_px": false,
+  "hit_norm1000": true,
+  "box": [
+   348,
+   38,
+   424,
+   70
+  ],
+  "tok": 80,
+  "wall": 3.3
+ },
+ {
+  "key": "side_Archive",
+  "x": 103,
+  "y": 250,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   10,
+   232,
+   210,
+   266
+  ],
+  "tok": 89,
+  "wall": 3.3
+ },
+ {
+  "key": "side_Trash",
+  "x": 105,
+  "y": 296,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   10,
+   276,
+   210,
+   310
+  ],
+  "tok": 90,
+  "wall": 3.3
+ },
+ {
+  "key": "field_Email",
+  "x": 400,
+  "y": 278,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   270,
+   244,
+   760,
+   274
+  ],
+  "tok": 90,
+  "wall": 3.5
+ },
+ {
+  "key": "checkbox",
+  "x": 280,
+  "y": 440,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   270,
+   430,
+   288,
+   448
+  ],
+  "tok": 85,
+  "wall": 3.3
+ },
+ {
+  "key": "country",
+  "x": 398,
+  "y": 388,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   270,
+   372,
+   520,
+   402
+  ],
+  "tok": 114,
+  "wall": 4.0
+ },
+ {
+  "key": "btn_save",
+  "x": 365,
+  "y": 518,
+  "via": "tool",
+  "hit_px": false,
+  "hit_norm1000": false,
+  "box": [
+   396,
+   500,
+   536,
+   536
+  ],
+  "tok": 108,
+  "wall": 3.7
+ },
+ {
+  "key": "btn_delete",
+  "x": 1150,
+  "y": 718,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   1060,
+   700,
+   1240,
+   736
+  ],
+  "tok": 105,
+  "wall": 3.7
+ },
+ {
+  "key": "search",
+  "x": 1085,
+  "y": 57,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   930,
+   40,
+   1240,
+   68
+  ],
+  "tok": 124,
+  "wall": 4.1
+ },
+ {
+  "key": "close",
+  "x": 1265,
+  "y": 15,
+  "via": "tool",
+  "hit_px": true,
+  "hit_norm1000": false,
+  "box": [
+   1252,
+   6,
+   1270,
+   22
+  ],
+  "tok": 153,
+  "wall": 4.4
+ }
+]

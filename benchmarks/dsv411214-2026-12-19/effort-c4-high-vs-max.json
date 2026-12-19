@@ -1,0 +1,162 @@
+[
+ {
+  "effort": "high",
+  "batch_wall": 46.6143753528595,
+  "total_tokens": 5190,
+  "agg_tok_s": 111.33904424789479,
+  "reqs": [
+   {
+    "ok": true,
+    "wall": 8.175772428512573,
+    "completion": 277,
+    "reasoning": 170,
+    "finish": "stop",
+    "answer_chars": 288
+   },
+   {
+    "ok": true,
+    "wall": 46.61388897895813,
+    "completion": 2451,
+    "reasoning": 1295,
+    "finish": "stop",
+    "answer_chars": 3784
+   },
+   {
+    "ok": true,
+    "wall": 30.34048557281494,
+    "completion": 1097,
+    "reasoning": 840,
+    "finish": "stop",
+    "answer_chars": 715
+   },
+   {
+    "ok": true,
+    "wall": 37.6946702003479,
+    "completion": 1365,
+    "reasoning": 1210,
+    "finish": "stop",
+    "answer_chars": 440
+   }
+  ]
+ },
+ {
+  "effort": "max",
+  "batch_wall": 67.38375854492188,
+  "total_tokens": 7903,
+  "agg_tok_s": 117.28345480656748,
+  "reqs": [
+   {
+    "ok": true,
+    "wall": 11.247297286987305,
+    "completion": 382,
+    "reasoning": 280,
+    "finish": "stop",
+    "answer_chars": 295
+   },
+   {
+    "ok": true,
+    "wall": 64.48917722702026,
+    "completion": 2749,
+    "reasoning": 2165,
+    "finish": "stop",
+    "answer_chars": 2185
+   },
+   {
+    "ok": true,
+    "wall": 67.38271641731262,
+    "completion": 2643,
+    "reasoning": 2365,
+    "finish": "stop",
+    "answer_chars": 851
+   },
+   {
+    "ok": true,
+    "wall": 60.684741497039795,
+    "completion": 2129,
+    "reasoning": 1979,
+    "finish": "stop",
+    "answer_chars": 431
+   }
+  ]
+ },
+ {
+  "effort": "high",
+  "batch_wall": 46.40602922439575,
+  "total_tokens": 5101,
+  "agg_tok_s": 109.92106166494402,
+  "reqs": [
+   {
+    "ok": true,
+    "wall": 9.341990947723389,
+    "completion": 337,
+    "reasoning": 205,
+    "finish": "stop",
+    "answer_chars": 374
+   },
+   {
+    "ok": true,
+    "wall": 46.405088901519775,
+    "completion": 2505,
+    "reasoning": 1174,
+    "finish": "stop",
+    "answer_chars": 4399
+   },
+   {
+    "ok": true,
+    "wall": 33.79419231414795,
+    "completion": 1312,
+    "reasoning": 1023,
+    "finish": "stop",
+    "answer_chars": 777
+   },
+   {
+    "ok": true,
+    "wall": 28.176526308059692,
+    "completion": 947,
+    "reasoning": 803,
+    "finish": "stop",
+    "answer_chars": 410
+   }
+  ]
+ },
+ {
+  "effort": "max",
+  "batch_wall": 52.84178018569946,
+  "total_tokens": 5813,
+  "agg_tok_s": 110.00764886367641,
+  "reqs": [
+   {
+    "ok": true,
+    "wall": 9.317234754562378,
+    "completion": 335,
+    "reasoning": 235,
+    "finish": "stop",
+    "answer_chars": 252
+   },
+   {
+    "ok": true,
+    "wall": 52.84103488922119,
+    "completion": 2683,
+    "reasoning": 2050,
+    "finish": "stop",
+    "answer_chars": 2303
+   },
+   {
+    "ok": true,
+    "wall": 40.501023054122925,
+    "completion": 1617,
+    "reasoning": 1329,
+    "finish": "stop",
+    "answer_chars": 792
+   },
+   {
+    "ok": true,
+    "wall": 34.03653931617737,
+    "completion": 1178,
+    "reasoning": 1016,
+    "finish": "stop",
+    "answer_chars": 428
+   }
+  ]
+ }
+]
