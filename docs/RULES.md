@@ -1,6 +1,6 @@
 # DGX Spark 文档组织规则 (R1–R8)
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > 本页集中定义文档与 Agent 上下文的组织规则，[docs/README.md](README.md) 只做导航。
 > 以下 8 条规则由 `scripts/check-docs.py` 机械校验（与本页一一对应）。
 
@@ -97,7 +97,7 @@ python3 scripts/check-docs.py --health  # 定期体检：逾期 plans / 待重�
 | 单栈参数理由与运维历史 | `stacks/<id>/recipe.yaml`、`stacks/<id>/notes.md` |
 | 开放项、已知问题与待重评 | [ROADMAP.md](ROADMAP.md) |
 | 已完成里程碑与换栈史 | [CHANGELOG.md](CHANGELOG.md) |
-| 10 条跨栈硬坑 | [reference/gotchas.md](reference/gotchas.md) |
+| 11 条跨栈硬坑 | [reference/gotchas.md](reference/gotchas.md) |
 | 脚本索引 / 压测索引 | [scripts/README.md](../scripts/README.md) · [benchmarks/README.md](../benchmarks/README.md)（`SYNC` 对账） |
 | Prometheus 告警规则与 LiteLLM 路由 | 外部仓库 `~/projects/homelab`（本仓只链不复制） |
 

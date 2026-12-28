@@ -1,6 +1,6 @@
 # DGX Spark Docs Portal
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > 本页是 `docs/` 的导航入口，**不复制运行态事实**。
 > 写文档的强制规则（R1–R8）见 [RULES.md](RULES.md)；单栈运维与参数理由在各自 `stacks/<id>/`。
 
@@ -15,7 +15,7 @@
 | 怎么切换主力栈 | [runbooks/stack-switch.md](runbooks/stack-switch.md)：`make switch` 与人工收尾清单 |
 | 还剩什么没做 / 哪些方案被否决 | [ROADMAP.md](ROADMAP.md)：唯一开放项清单 + 已知问题 + 否决/待重评表 |
 | 做过哪些重大变更与换栈 | [CHANGELOG.md](CHANGELOG.md)：按时间倒序的一行式里程碑 |
-| 排障前先避哪些坑 | [reference/gotchas.md](reference/gotchas.md)：10 条真金白银换来的踩坑真相源 |
+| 排障前先避哪些坑 | [reference/gotchas.md](reference/gotchas.md)：11 条真金白银换来的踩坑真相源 |
 
 ## 目录一览
 

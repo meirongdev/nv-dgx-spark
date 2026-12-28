@@ -1,6 +1,6 @@
 # 客户端接入（codex / Qwen Code）
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > Status: 生效事实
 > **客户端配置都在各台 Mac 的家目录中，不进本仓库**——改配置或换机需按本页核对，且记录改动时必须标明机器（**A** = `Matthews-MacBook-Pro`、**B** = `mbpm5.local`）并贴实测输出。
 
@@ -29,6 +29,14 @@
 - **端口不区分后端，主机名也要看清**：`:8000` 同时用于 DGX（`100.97.87.120:8000`）与 Mac 本地 omlx（`127.0.0.1:8000`）；`:8888` 被 3 个栈复用。永远以 `/v1/models` 返回的 served name 为准。
 - **内置 `reasoning:false` 无效**：codex / Qwen Code 自带的 `reasoning:false` 不对自建引擎生效，必须按上表发送 `STACK_THINK_OFF`；CoT 字段逐栈不同，不能按模型名猜测（[gotchas.md](gotchas.md) #9）。
 
+## 经 DERP 的远端客户端走 `:8001` 缓冲入口
+
+S1 上 nginx `:8001` 先收完整个请求体，再经 loopback 转给 `127.0.0.1:<STACK_PORT>`；`:8000` 原样保留。**凡是经 Tailscale 访问 DGX 的客户端（各台 Mac、homelab LiteLLM）都应把 base_url 指向 `http://100.97.87.120:8001/v1`**，否则长会话会随机报 400 `incomplete request body`（TensorFold 读体时限 30 s + size/64 KiB/s，[gotchas.md](gotchas.md) #11）。
+
+- 只改端口，served name、思考 kwarg 与 `/v1/responses`、`/v1/messages`、SSE 流式行为都不变；经入口取消请求、清 cache 这类本机管理操作会被引擎拒绝（`403 loopback_only`），要做就在 S1 上直连 `:8000`。
+- codex 默认 provider `dgx` 与 Qwen Code 网关路由由 homelab 仓库托管（`macbook/ansible/files/llm-clients/llm_clients.py` 的 `DGX_DIRECT`、`k8s/helm/manifests/litellm/litellm.yaml` 的 `api_base`），本仓只记端点，改法在那边做（R6）。
+- 入口运维：`make ingress-status`（配置是否落后于注册表 + 身份 + 最近访问日志，`rt − urt` ≈ 上传耗时）· `make ingress-test`（慢上传真实生成 + 权限闸）· 换主力栈后端口变了就重跑 `make ingress-install`。
+
 ---
 
 ## codex CLI
@@ -47,7 +55,7 @@ codex                        # 默认：ChatGPT 云端额度
 
 | 维度 | 机器 A（`Matthews-MacBook-Pro`） | 机器 B（`mbpm5.local`） |
 |---|---|---|
-| `dgx` 当前指向 | ⏳ 尚未切至 `dsv411214`（见 [ROADMAP #5](../ROADMAP.md)） | Qwen Code 已切 `dsv411214`（`DeepSeek-V4.1-Flash-1214`, 1048576, 2026-12-19 实测通过）；codex `dgx` profile 仍待按需建/切 |
+| `dgx` 当前指向 | ⏳ 尚未切至 `dsv411214`（见 [ROADMAP #5](../ROADMAP.md)） | Qwen Code 已切 `dsv411214`（`DeepSeek-V4.1-Flash-1214`, 1048576, 2026-12-28 对齐 `:8001` 缓冲入口）；codex `dgx` profile 仍待按需建/切 |
 | catalog 组织 | 共用一份 `~/.codex/models.json`（`/model` 会列出全部条目，易在同 provider 下串台） | **每 profile 独立** `~/.codex/<name>-models.json`（推荐，选单隔离） |
 | 常用 profile | `dgx` / `fndgx` / `local` / `m2` | `dgx` / `local` / `m2` / `mac`（2026-09-30 已清理停机 profile，备份 `~/dgx-client-config-backup-20260930.tar.gz`；11-14 切栈备份 `~/dgx-client-config-backup-20261114.tar.gz`） |
 

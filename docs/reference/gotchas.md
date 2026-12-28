@@ -1,6 +1,6 @@
 # 踩坑合集（Known Gotchas）
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > Status: 生效事实
 > 每一条都是在这套双机集群上真实付出停机或错结论代价换来的。排障前先扫目录。
 
@@ -18,6 +18,7 @@
 | [8](#8-从中国大陆拉镜像和模型) | 境外 registry 被墙或极慢 | 所有下载 |
 | [9](#9-跨栈标识写死后会静默失效cot-字段kwarg-名model-名) | 跨栈标识硬编码 → 不报错，静默测错/验错（已发生 4 次） | 换栈 / 写跨栈工具 ⚠️ |
 | [10](#10-sglang-与-tensorfold-接受任意-model-名) | 发错 model 名仍返回 200，不 404 | 身份闸门 / 网关路由 ⚠️ |
+| [11](#11-tensorfold-读请求体有总时限慢上传回-400-incomplete-request-body) | 长会话随机 400 `incomplete request body` | 经 DERP 的远端客户端 / 网关 |
 
 ---
 
@@ -146,3 +147,18 @@ SERVED=$(curl -s "http://localhost:$PORT/v1/models" \
 ```
 
 `stacks/_lib/stackctl.sh` 的 `stack_assert_served_name` 与 `scripts/gb10-clock-cap.sh` 已内置此闸门。
+
+---
+
+## 11. TensorFold 读请求体有总时限，慢上传回 400 `incomplete request body`
+
+**现象**：codex 等客户端长会话里随机报 `{"error": {"message": "incomplete request body", "type": "invalid_request_error"}}`，参数无误、短对话正常。
+
+**根因**：TensorFold 读请求体的总时限写死为 **`30 s + Content-Length ÷ 64 KiB/s`**（`zig/src/server/http_deadline.zig` 的 `Policy`，无命令行旗标），超时即回 400 并断开。客户端经 Tailscale DERP 中继时上传常只有 8–120 KB/s，而 codex 每轮重发整段历史（几万 token ≈ 数百 KB），会话越长越容易踩线。S1 是硬 NAT（`tailscale netcheck`：`MappingVariesByDestIP: true`、无 PortMapping、无 IPv6），远端 Mac 到 S1 常年走 DERP(hkg)。
+
+**复现（2026-12-19，S1 本机 loopback）**：600 KB 体以 `curl --limit-rate 10k` 上传，直连 `:8000` 在 **40.0 s** 回 400、只收到 410 KB（时限 30 + 600000/65536 ≈ 39.2 s）。
+
+**修法**：远端客户端改走 S1 上的 nginx 缓冲入口 **`:8001`**（`make ingress-install`）。nginx 先收完整个请求体（只限两次读之间停顿 ≤ 300 s，不限总时长），再经 loopback 转给引擎；响应不缓冲，SSE 照常。同一 600 KB @ 10 KB/s 经 `:8001` 58.6 s 后 200 并真实生成；Mac 经 DERP 450 KB @ 8 KB/s 55 s 后 200。验收 `make ingress-test`（`DIRECT=1` 同时对照 `:8000`）。
+
+- ⚠️ 入口必须给上游加 `X-Forwarded-For`：无 key 的 TensorFold 把「loopback 且无转发头」的调用者当本机管理员（取消他人请求、清 prompt cache、删存储状态）。`make ingress-test` 末尾断言经入口取消请求得 `403 loopback_only`。
+- nginx 访问日志 `/var/log/nginx/dgx-ingress.log` 保留真实客户端 IP，`rt − urt` ≈ 上传耗时，可直接判断「慢在上传还是慢在引擎」。

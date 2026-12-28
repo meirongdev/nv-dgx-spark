@@ -18,6 +18,7 @@
 | `mem-watch.sh` | 宿主机级 `MemAvailable` 看门狗（每节点独立去抖 + 两位小数精度 + 停机自检），防 GB10 统一内存整机 OOM | `make memwatch` · `make memwatch-check` |
 | `memwatch-node.sh` | 将 `mem-watch.sh` 部署为栈 head 上的 systemd `dgx-memwatch@<stack>`（对端走 200G，脱离 Mac/Tailscale） | `make memwatch-install` / `status` / `reset` / `uninstall` |
 | `gb10-clock-cap.sh` | 双机对称管理 2,200 MHz GPU 时钟上限；`verify` 从注册表取身份发真实生成采样负载期频率 | `make clock-cap-{apply,verify,status,install,reset,uninstall}` |
+| `ingress-buffer.sh` | 栈 head 上的 nginx 请求缓冲入口 `:8001` → `127.0.0.1:STACK_PORT`：收完慢客户端的整个请求体再转给引擎（TensorFold 读体时限 30 s + size/64 KiB/s），带 `X-Forwarded-For` 保住引擎的本机权限闸 | `make ingress-{install,status,test,uninstall}` |
 | `mem-floor.sh` | 在 S1 逐级加压探测真实可用内存地板（avail < 4 GiB 熔断）。⚠️ 仍硬编码历史 `MODEL=qwen38-flash-next`（[ROADMAP #8](../docs/ROADMAP.md)） | 手动在 S1 执行 |
 
 ## 客户端、下载与应急工具

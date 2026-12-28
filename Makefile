@@ -1,4 +1,4 @@
-.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check docs-check docs-health check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
+.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check docs-check docs-health check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall ingress-install ingress-status ingress-test ingress-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
 
 # Ansible inventory file
 INVENTORY := inventory.ini
@@ -374,3 +374,24 @@ clock-cap-install:         # 装 systemd 单元,重启后仍生效
 
 clock-cap-uninstall:       # 移除单元并解锁
 	$(CLOCKCAP) uninstall
+
+# ===========================================================================
+# 请求缓冲入口(栈 head 上的 nginx :8001 → 127.0.0.1:STACK_PORT)
+# ===========================================================================
+# TensorFold 读请求体的总时限写死为 30 s + size/64 KiB/s,经 Tailscale DERP 慢上传的长会话
+# (codex 每轮重发整段历史)会被回 400 "incomplete request body"。nginx 先把整个体收完
+# 再经 loopback 转给引擎,响应不缓冲(SSE 照常)。:8000 不动、不重启栈。
+# ⚠️ 换主力栈后跑 ingress-status:端口/head 变了会报「落后」,重跑 ingress-install。
+INGRESS ?= scripts/ingress-buffer.sh
+
+ingress-install:           # 装 nginx(若缺,apt 干跑须零升级)+ 下发配置 + reload + 身份读回
+	@$(INGRESS) install $(STACK)
+
+ingress-status:            # nginx 状态 + 配置是否落后于注册表 + 经入口身份 + 最近访问日志
+	@$(INGRESS) status $(STACK)
+
+ingress-test:              # head 上限速慢上传(默认 600 KB @ 10 KB/s)经入口发真实生成;DIRECT=1 同时对照 :8000
+	@$(INGRESS) test $(STACK)
+
+ingress-uninstall:         # disable --now nginx(包与配置保留)
+	@$(INGRESS) uninstall $(STACK)

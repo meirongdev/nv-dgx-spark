@@ -1,6 +1,6 @@
 # 换主力栈：机器做什么，人做什么
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > **触发条件 / 目标**：将 `stacks/PRIMARY` 从当前主力栈切换到注册表中的另一个已就绪栈，确保服务端、判据工具、看门狗、客户端与文档全部对齐，不留静默错配。
 > 新增模型栈见 [`stacks/README.md`](../../stacks/README.md)；各栈参数理由在各自 `stacks/<id>/recipe.yaml`。
 
@@ -44,6 +44,13 @@ make memwatch-status    STACK=<new-id>    # 读回启动横幅与节点视角 av
 
 ⚠️ **`make memwatch-check` 不能代替验收**——`--once` 在绑定自检前就 `exit 0`。
 
+缓冲入口 `:8001`（[gotchas.md](../reference/gotchas.md) #11）的上游端口与 head 取自注册表，换栈后要对一下：
+
+```bash
+make ingress-status                     # 报「落后」= 新栈端口/head 变了
+make ingress-install                    # 重新渲染并 reload，读回 /v1/models 身份
+```
+
 ### 2.2 更新客户端配置（两台 Mac 各自家目录）
 
 细节与 A/B 机布局差异见 [clients.md](../reference/clients.md)：
@@ -77,6 +84,7 @@ make status                            # 容器在线，且 /v1/models 报出新
 make test                              # 冒烟 + 真实生成 + 身份闸门通过
 make clock-cap-verify                  # ← 哨兵：必须打印「负载:生成 300 token」
 make memwatch-status                   # 节点驻留看门狗 active，副本 sha256 一致
+make ingress-status                    # :8001 缓冲入口配置与注册表一致，经入口身份正确
 make check                             # 注册表 + 文档表格 + 链接 + preflight/memwatch 全绿
 ./scripts/qwen-model-switch.sh status  # Qwen Code 三处启动字段与 modelProviders 一致
 ```

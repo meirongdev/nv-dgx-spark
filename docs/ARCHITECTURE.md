@@ -1,6 +1,6 @@
 # DGX Spark 架构总览
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > 单页架构与边界总览：双机 NVIDIA DGX Spark（GB10 Blackwell）推理集群、网络拓扑与跨仓职责。
 > 各栈实时状态与身份见 [reference/stacks.md](reference/stacks.md)（机器真源：`stacks/PRIMARY` + `stacks/*/stack.env`）。
 
@@ -8,7 +8,7 @@
 
 ```
 操作机 Mac (codex / Qwen Code / make / ansible)         homelab 集群 (meirongdev/homelab)
-  │  SSH (admin, ~/.ssh/vgio)                            │  LiteLLM 网关 → :8000 / :8888
+  │  SSH (admin, ~/.ssh/vgio)                            │  LiteLLM 网关 → :8001 / :8888
   │  Tailscale (常走 DERP 中继, 易断)                    │  Prometheus 抓 :9100 / :9633 / 引擎 metrics
   └──────────────────────────┬───────────────────────────┘
                              ▼ Tailscale
@@ -21,6 +21,7 @@
   │          192.168.201.101 (rail 1)             192.168.201.102       │
   │    硬件: GB10 128 GB 统一内存           硬件: GB10 128 GB 统一内存  │
   │    角色: TP=2 rank0 + API + NFS server  角色: TP=2 rank1 / 单机备栈 │
+  │          nginx :8001 → :8000 (收完体再转)                           │
   │          dgx-memwatch@<stack> systemd         (或独立单机栈)        │
   │          node_exporter :9100                  node_exporter :9100   │
   │          smartctl_exporter :9633              smartctl_exporter :9633│
