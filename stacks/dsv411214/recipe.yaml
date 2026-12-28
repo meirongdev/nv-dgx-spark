@@ -11,10 +11,12 @@ upstream:
   on_head: /home/admin/dsv41-1214-recipe
   engine: >-
     上游 ashhart/TensorFold @ 83b5b7f186570f74066f31454b43f499d54a8628 (Zig 0.17.0, sm_121) +
-    144 个 GB10/TP2 补丁 (上游 v1.6.1 0001–0135 + stacks/dsv411214/patches-extra/0136–0151: HEAD_SCREEN 0-ULP 4-bit TC 筛选、
-    k2=12 8-warp split-K、SESSION_REWIND 中段改动复用、PREPARED_READERS/ADMIT_READERS 并行加载、长对话分段分词 memo、
-    top_k 预跑草稿保留、JsonCopy 转义代码拷贝草稿、lin2 17–64 行扩展) + xgrammar v0.2.8 (libtfgrammar.so) +
-    GPU vision/video sidecar (dsv41-vision)。
+    155 个 GB10/TP2 补丁 (上游 v1.6.1 0001–0135 + stacks/dsv411214/patches-extra/0136–0162: HEAD_SCREEN 0-ULP 4-bit TC 筛选、
+    k2=12 8-warp split-K、SESSION_REWIND、PREPARED_READERS/ADMIT_READERS、分段分词 memo 及 VISION=1 prompt_memo 修复、
+    top_k 草稿保留、JsonCopy、lin2 17–64 行、全盘容错/异步 NVMe 落盘、PTX MCM 内存序修复、PREFILL_OWE_ALONE、
+    PREFETCH_LATE、GM_AHEAD、ENGRAM_X8 0-bit 8-bit 投影 + SM121 契约、DSML 长上下文纠偏) +
+    CUDA C++ STREAM_SEARCH (stacks/dsv411214/stream-search/, 替换 Triton _stream_rb2, 3.31-3.50x) +
+    xgrammar v0.2.8 (libtfgrammar.so) + GPU vision/video sidecar (dsv41-vision)。
     rank0 = tensorfold-dsv41 serve (OpenAI /v1/chat/completions, /v1/responses + Anthropic /v1/messages)，
     rank1 = tf-dsv41 follow。跨节点解码走双轨 RoCEv2 (ext-verbs/TD inline<=924B, CPU 18 Cortex-X925 绑核)，DSpark W=5 + CopyDrafter + JsonCopy + HybridSpark + prediction。
 
@@ -51,11 +53,12 @@ weights:
     停旧栈后经 200G CX7 同步到 S1。
 
 image:
-  tag: tensorfold-dsv41:dsv41-mul1-tp2-7e64c7472ac5
+  tag: tensorfold-dsv41:dsv41-mul1-tp2-08b9b16b7195
   base: nvcr.io/nvidia/pytorch:26.07-py3 (两台已有缓存 15b8de8baabe)
   build_workaround: >-
-    2026-12-28 在 v1.6.1 (84df67098562，原目录备份于 S1 ~/dsv41-1214-recipe-v161-stock-backup-20261228) 之上合入
-    stacks/dsv411214/patches-extra/0136–0151 及 PR #316/#327/#356/#361 脚本转发，全程命中 S1 本地 BuildKit 与 Zig 编译缓存离线构建。
+    2026-12-28 在 v1.6.1 (84df67098562，原目录备份于 S1 ~/dsv41-1214-recipe-v161-stock-backup-20261228，R2 备份于 ~/dsv41-1214-recipe-r2-backup-20261228)
+    之上合入 stacks/dsv411214/patches-extra/0136–0162 与 stacks/dsv411214/stream-search/ (PR #316/#321/#324/#325/#327/#331/#334/#338/#339/#341/#344/#349/#353/#355/#356/#361/#362)，
+    全程命中 S1 本地 BuildKit 与 Zig 增量缓存经 HF_HUB_OFFLINE=1 ./scripts/prepare.sh 离线构建与同步。
 
 local_deviations:   # 全在 stacks/dsv411214/local.sh
   WORKER: admin@192.168.200.102
@@ -97,15 +100,22 @@ local_deviations:   # 全在 stacks/dsv411214/local.sh
   L2PF_O_NO_IX: 1                       # 2026-12-28：O-proj 跳过 indexer 权重 L2 预取
   L2PF_PACE_GBPS: 210                   # 2026-12-28 (PR #350)：L2 预取速率模型 150→210 GB/s，单流 decode +5.4% / 32K prefill +3.3%
   DENSE_PDL: 1                          # 2026-12-28：sm_121 Programmatic Dependent Launch
+  SESSION_ASYNC: 1                      # 2026-12-28 (PR #344 0157–0158)：异步 NVMe 会话落盘 + restore 优先队列
+  SESSION_DISK_FLOOR_GIB: 8             # 2026-12-28 (PR #341 0152)：/sessions 保留 8 GiB 空闲防满盘拖垮 TP=2
+  PREFILL_OWE_ALONE: 0                  # 2026-12-28 (PR #341 0155)：消除独跑 prefill 公平性欠债
+  PREFETCH_LATE: 1                      # 2026-12-28 (PR #321 0156)：并发解码期把下段 Engram 预取移到 GPU launch 之后
+  GM_AHEAD: 1                           # 2026-12-28 (PR #324 0159)：x3gm3 专家权重 cp.async.bulk.prefetch L2 预取
+  ENGRAM_X8: 1                          # 2026-12-28 (PR #325/#349 0160–0161)：0-bit 无损 8-bit engram.wkv (2..16 行，+150 MiB/rank)
+  STREAM_SEARCH: 1                      # 2026-12-28 (PR #318/#355)：CUDA C++ 8 行共享解包替换 Triton _stream_rb2 (3.31-3.50x)
   PATH: 补 ~/.local/bin
 
 memory:
   upstream_guard: "scripts/memguard.sh (双机 MemAvailable < 2.0 GiB 持续 4 s 或 < 1 GiB 立即停本 rank)"
   repo_guard: "dgx-memwatch@dsv411214 (S1 systemd, warn 3% / crit 2% ×10，监控 S1+S2 作为第二道兜底)"
   measured: >-
-    2026-12-28 v1.6.1+ (7e64c7472ac5, patches 0001–0135 + 0136–0151) + 2M KV 池 (spark-attic 2044 MiB/台)：
-    加载完 S1 9.6 / S2 10.0 GiB；90.6K + C=4 压测全程 112 次 2s 采样最低 S1 7.68 (max 9.24) / S2 8.00 (max 8.83) GiB；
-    上线后 5h 真实生产流量 Prometheus 15s 采样最低 S1 6.29 / S2 6.11 GiB（0 告警、0 stale、0 graph 淘汰）。
+    2026-12-28 v1.6.1+ (08b9b16b7195, patches 0001–0162 + CUDA STREAM_SEARCH + ENGRAM_X8 +150 MiB/rank) + 2M KV 池 (spark-attic 2044 MiB/台)：
+    加载完 S1 9.1 / S2 9.2 GiB；128K + 54K 并发读写 + C=4 压测全程 101 次 2s 采样双机完全对称最低 S1 7.39 / S2 7.39 GiB (max 8.91 GiB)；
+    5h 生产流量 Prometheus 采样最低 S1 6.29 / S2 6.11 GiB（0 告警、0 stale、0 graph 淘汰）。
 
 measured:
   load: >-
@@ -132,3 +142,9 @@ measured:
     (复用 81,664 tok, 6.0×) / 50% 处修改 16.82s (复用 45,312 tok)；5h 线上真实流量 Prometheus 单流解码 67.7→84.7 tok/s。
     同日加 L2PF_PACE_GBPS=210 + VISION_EMBED_CACHE_MIB=512 后复测：decode 中位 56.77→59.84 (+5.4%, 峰 63.2)、
     multi C=1 55.62→58.18 (+4.6%, 峰 61.4)、C=2 峰 99.1、32K prefill 3,182→3,289 (+3.3%)，同图二次推理 2.34→0.40s (S2 0ms cached)。
+    同日第三轮/第二档 (08b9b16b7195, patches 0152–0162 + STREAM_SEARCH=1 + ENGRAM_X8=1 + PREFETCH_LATE=1 + SESSION_ASYNC=1，
+    且 homelab LiteLLM 探活已降为 60s×1 tok 关闭思考) S1 localhost 实测：冷 prefill 中位 2K 2,588 / 8K 3,068 (峰 3,197, +13.3% vs 原版) /
+    32K 3,488 (峰 3,490, TTFT 9.00s, +22.9% vs 原版) / 64K 3,490 (18.00s) / 128K 3,393 (37.02s, +26.2% vs 12-19 122.6K 基线)；
+    multi C=1 中位 61.04 (峰 63.3, +9.7% vs R2) / decode 中位 59.41 (59.0–60.9) / C=4 峰 133.4 (单流 34.13)；
+    并发 54K 冷读 (2,231 tok/s) 与 512 tok 写流 (39.1 tok/s) 平顺并行；VISION=1 下 17.9K 多轮续接 5.54s → 0.26–0.27s；
+    make test 首次全项通过（含 concurrent==solo 8/8 equal，21.8K 长上下文 6.6s）。

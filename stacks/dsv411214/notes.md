@@ -5,13 +5,13 @@
 ## At a glance
 
 - **DeepSeek-V4.1-Flash-1214 TP=2** (`dsv411214`, **primary** since 2026-12-19, S1+S2):
-  MiaAI-Lab v1.6.1 (`1035d447`) + 精选上游补丁 `stacks/dsv411214/patches-extra/0136–0151`（镜像 `7e64c7472ac5`），
+  MiaAI-Lab v1.6.1 (`1035d447`) + 精选上游补丁 `stacks/dsv411214/patches-extra/0136–0162` + CUDA `STREAM_SEARCH`（镜像 `08b9b16b7195`），
   `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` (EXL3 `mul1`, 2.92 bpw, ~199 GiB) +
-  1214 专属 Engram 双表 (~189 GiB 原始 → 按 rank 打包各 ~94 GiB，`io_uring` + `O_DIRECT` + 25 ms NVMe keepalive，`ENGRAM_CACHE=1468000`)，
-  上游 `ashhart/TensorFold @ 83b5b7f1` + 144 个补丁（`0001–0135` + `0136–0151`），
+  1214 专属 Engram 双表 (~189 GiB 原始 → 按 rank 打包各 ~94 GiB，`io_uring` + `O_DIRECT` + 25 ms NVMe keepalive，`ENGRAM_CACHE=1468000` + `ENGRAM_X8=1` + `PREFETCH_LATE=1`)，
+  上游 `ashhart/TensorFold @ 83b5b7f1` + 155 个补丁（`0001–0135` + `0136–0162`）+ CUDA `stream_search.cu`（`3.31–3.50×` 替换 Triton `_stream_rb2`），
   `CONTEXT=1048576`（原生 1M），`POOL_TOKENS=2097152`（2M 共享 FP8 MLA KV 池，`1,790 B/tok`，`3.50 GiB/rank`，其中 1.97 GiB 放在 spark-attic 借出的显示保留区；4 路同时跑时每路最多 512K），
-  `PARALLEL=4`（`SESSION_SLOTS=1` + `SESSION_MARKS=1` + `SESSION_REWIND=1` + `SESSION_RAM_MIB=768` + 64 GiB NVMe `/sessions`），
-  `PF_MOE_FP8=1` + `PF_MOE_BF16_Y=1` + `PF_ROUTER_TC=1`（`sm_121` 原生 FP8 QMMA 路由专家 prefill），`HEAD_SCREEN=4`（0-ULP 4-bit TC 影子 `lm_head` 筛选），
+  `PARALLEL=4`（`SESSION_SLOTS=1` + `SESSION_MARKS=1` + `SESSION_REWIND=1` + `SESSION_ASYNC=1` + `SESSION_DISK_FLOOR_GIB=8` + `SESSION_RAM_MIB=768` + 64 GiB NVMe `/sessions`），
+  `PF_MOE_FP8=1` + `PF_MOE_BF16_Y=1` + `PF_ROUTER_TC=1` + `GM_AHEAD=1` + `PREFILL_OWE_ALONE=0`，`HEAD_SCREEN=4`（0-ULP 4-bit TC 影子 `lm_head` 筛选），
   `PREPARED_READERS=4` + `ADMIT_READERS=16`（常规冷启 `38.6 s`），`GRAPHS_MAX=48` + `PROGRAMS_MAX=128`，
   `HYBRID_SPARK=1` + `LOOKUP_MIN=3` + `DSPARK_NARROW=0` + `DSPARK_FORCE_W=5` + `MHC_PROJ_MIN_ROWS=2` + `COEF_LATE=1` + `ROCE_CPU=18`（Cortex-X925 超大核）+ `ROCE_BLOCKS=8` + `L2PF_O_NO_IX=1` + `L2PF_PACE_GBPS=210` + `DENSE_PDL=1`，
   `VISION=1` 且 `VISION_ON_WORKER=1` + `VISION_ADAPTIVE_TOKENS=1` + `VISION_EMBED_CACHE_MIB=512`（GPU vision/video sidecar `dsv41-vision` 跑在 S2 `192.168.200.102:18950` 经 200G CX7 通信，空闲 60s 自动卸载），`LOOP_GUARD=1` + `LOOP_GUARD_STOP=0`（close 模式）。
@@ -29,6 +29,16 @@
 - `local.sh` 要手动同步：先备份 S1 上的 `scripts/local.sh`，再 `scp stacks/dsv411214/local.sh` 过去。`make run` 的 preflight 会比对两边的 sha256，不一致就拒绝启动。
 
 ## History
+
+### 2026-12-28 23:25 — 第三轮（第二档）调优：合入 11 个补丁（`0152–0162`）+ CUDA `STREAM_SEARCH` + `ENGRAM_X8`
+
+- **补丁与构建（镜像 `tensorfold-dsv41:dsv41-mul1-tp2-08b9b16b7195`，155 补丁零冲突）**：备份 R2 脚本至 S1 `/home/admin/dsv41-1214-recipe-r2-backup-20261228`，重定基合入 PR `#341`（`0152` `/sessions` 8 GiB 防写满容错、`0153` `router_gemv`/`x3ld_epi` PTX 多 CTA 内存序修复、`0154` 解除 `VISION=1` 下纯文本 `prompt_memo` 被绕过 bug、`0155` `PREFILL_OWE_ALONE=0`）、`#321`（`0156` `PREFETCH_LATE=1`）、`#344`（`0157–0158` `SESSION_ASYNC=1` 异步 NVMe 落盘 + restore 优先）、`#324`（`0159` `GM_AHEAD=1`）、`#325/#349`（`0160–0161` `ENGRAM_X8=1` + SM121 launch 契约）、`#353`（`0162` 长上下文 DSML ASCII 漂移纠偏）与 `#318/#355`（`stacks/dsv411214/stream-search/`，CUDA C++ 替换 Triton `_stream_rb2`）。Ubuntu Bash 5.2 `test_scripts.py` + `test_stream_search.py` `222/222 OK`。
+- **离线编译与 `STREAM_SEARCH` GPU 核验**：经 `HF_HUB_OFFLINE=1 ./scripts/prepare.sh` 复用 BuildKit/Zig 缓存一次编译通过并经 200G CX7 同步 S2，AOT `134/134 had, compiled: 0`；GB10 GPU 逐列表核验 `stream_search.cu`：**单 split `0/20,516` 差异（`84.1 → 25.4 ms`，`3.31×`）、多 split `0/90,516` 差异（`644.3 → 184.2 ms`，`3.50×`）**，安装 6 个核并同步至 S2。启动日志确认 `ENGRAM_X8=1` 通过 L1/L14 全部 2–16 行 15 档逐字节自检（`+150 MiB/rank`），Zig 校准 `draft 3.83 → 3.65 ms`、`verify 8 rows 43.0 → 42.6 ms`，加载后双机余量 S1 `9.1` / S2 `9.2 GiB`。
+- **冒烟与同口径 A/B 实测（S1 localhost，2,200 MHz，且 homelab LiteLLM 探针已减负为 60s×1 tok 关思考，产物 `/home/admin/bench-t2-20261228/`）**：
+  - **`make test` 首次全项通过**：`long prompt` 21,875 tok 降至 **`6.6 s`**（原版 `7.5 s` / R2 `6.9 s`），**`concurrent == solo` 首次达到 `8 of 8 equal`**（`0153` 修掉多 CTA 竞争）。
+  - **长上下文冷 Prefill 全面创纪录**：2K `2,588` / **8K `3,068`（峰 `3,197`，`+13.3%` vs 原版）** / **32K `3,488`（峰 `3,490`，TTFT `9.00 s`，`+22.9%` vs 原版 / `+9.6%` vs R2）** / **64K `3,490`（`18.00 s`）** / **128K `3,393 tok/s`（`37.02 s`，较 12-19 基线 `2,688 tok/s` 提速 `+26.2%`）**。
+  - **Decode 与并发实测**：`multi x1`（5 reps 中位）**`61.04 tok/s`（峰 `63.3`，`+9.7%` vs R2 / `+4.9%` vs T1）**、`decode` 中位 `59.41`（`59.0–60.9`）、`multi x4` 峰 `133.4`（单流 `34.13`）；并发 54K 冷读（`2,231 tok/s`）与 512 tok 写流（`39.1 tok/s`）平顺并行；`VISION=1` 下 17.9K 121 条消息多轮续接 `5.54 s → 0.26–0.27 s`（99.9% 命中）。
+  - **内存水位**：128K + 54K 并发 + C=4 全程 101 次 2s 采样双机完全对称最低 **S1 `7.39` / S2 `7.39 GiB`**（最高 `8.91 GiB`）。
 
 ### 2026-12-28 22:12 — 零重建微调：`L2PF_PACE_GBPS=210` + `VISION_EMBED_CACHE_MIB=512`
 

@@ -88,5 +88,21 @@ L2PF_O_NO_IX=1
 L2PF_PACE_GBPS=210
 DENSE_PDL=1
 
+# --- 2026-12-28 第三轮（第二档）调优：合入 patches 0152–0162 + CUDA STREAM_SEARCH ---
+# 9. 异步 NVMe 会话落盘（restore 优先）+ 8 GiB 磁盘防写满保护 + 消除独跑 prefill 公平性欠债（PR #341/#344）
+SESSION_ASYNC=1
+SESSION_DISK_FLOOR_GIB=8
+PREFILL_OWE_ALONE=0
+
+# 10. 并发解码期间延迟发射下一段 Engram NVMe 预取 + x3gm3 专家权重 L2 预取（PR #321/#324，0-bit 无损）
+PREFETCH_LATE=1
+GM_AHEAD=1
+
+# 11. 严格 0-bit 无损 8-bit engram.wkv（2..16 行减半读带宽，+150 MiB/rank，启动自动逐字节校验 cuBLASLt，PR #325/#349）
+ENGRAM_X8=1
+
+# 12. 长上下文搜索 CUDA C++ 核替换 Triton _stream_rb2（8 行共享解包，prepare.sh 逐列表校验一致后替换，PR #318/#355）
+STREAM_SEARCH=1
+
 # hf CLI 位于 ~/.local/bin，非登录 shell PATH 中默认没有
 export PATH="$HOME/.local/bin:$PATH"

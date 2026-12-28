@@ -1,0 +1,63 @@
+diff --git a/zig/src/core/contract/dsv41_1214_records.zig b/zig/src/core/contract/dsv41_1214_records.zig
+index 8543d47a..3f5334f8 100644
+--- a/zig/src/core/contract/dsv41_1214_records.zig
++++ b/zig/src/core/contract/dsv41_1214_records.zig
+@@ -21,6 +21,12 @@ fn entry(comptime image: []const u8, comptime symbol: []const u8, threads: u32,
+ 
+ // Launch geometry from the wrappers, then registers, static bytes and the compiled thread bound.
+ const entries = [_]Entry{
++    entry("dsv41_router_gemv", "_ZN8dsv41_rg13narrow_kernelILi3ELi4EEEvNS_4ArgsE", 128, 0, 1, false, 80, 5376, 128),
++    entry("dsv41_router_gemv", "_ZN8dsv41_rg13narrow_kernelILi5ELi8EEEvNS_4ArgsE", 256, 0, 1, false, 80, 10368, 256),
++    entry("dsv41_router_gemv", "_ZN8dsv41_rg13narrow_kernelILi6ELi8EEEvNS_4ArgsE", 256, 0, 1, false, 80, 12416, 256),
++    entry("dsv41_router_gemv", "tf_dsv41_router_select_logits", 256, 0, 1, false, 76, 0, 256),
++    entry("dsv41_router_gemv", "tf_dsv41_engram_x8_pack", 256, 0, 1, false, 28, 3072, 256),
++    entry("dsv41_router_gemv", "tf_dsv41_engram_x8", 128, 0, 1, false, 63, 0, 128),
+     entry("dsv41_attn", "_ZN10dsv41_attn12split_kernelILi2ELb0ELb0ELi2EEEvNS_4ArgsE", 256, 82432, 2, true, 126, 0, 256),
+     entry("dsv41_attn", "_ZN10dsv41_attn12split_kernelILi2ELb0ELb1ELi2EEEvNS_4ArgsE", 256, 82432, 2, true, 126, 0, 256),
+     entry("dsv41_attn", "_ZN10dsv41_attn12split_kernelILi2ELb1ELb0ELi2EEEvNS_4ArgsE", 256, 82432, 2, true, 126, 0, 256),
+diff --git a/zig/src/families/deepseek_v41/catalog.zig b/zig/src/families/deepseek_v41/catalog.zig
+index e554bdd6..bd7bf3ab 100644
+--- a/zig/src/families/deepseek_v41/catalog.zig
++++ b/zig/src/families/deepseek_v41/catalog.zig
+@@ -105,6 +105,7 @@ pub fn collectWithLimit(optin: u32) !void {
+     @import("catalog_geometry.zig").lin2(try dk.dense.Lin2.resolve(m[30], .{ .lanes = true, .linear = true, .cluster = true }));
+     @import("catalog_geometry.zig").lin2(try dk.dense.Lin2.resolve(m[30], .{ .lanes = true, .linear = true, .cluster = true, .pf = false }));
+     @import("catalog_geometry.zig").operators(try dk.ops.Functions.resolve(m[7], m[8], m[9], m[10], m[11], .{ m[12], m[13], m[14], m[15] }, m[16], m[17], m[18], m[20], m[21], m[22], m[23], m[25], m[29], 262144));
++    @import("catalog_geometry.zig").engramX8(try dk.engram_x8.Functions.resolve(m[11]));
+     const kv = try dk.kv_glue.Functions.resolve(m[27]);
+     entries[@intFromPtr(kv.norm_store.handle.?) - 1].threads = 128;
+     var sampling = try dk.sampling.Functions.load(&driver);
+diff --git a/zig/src/families/deepseek_v41/catalog_geometry.zig b/zig/src/families/deepseek_v41/catalog_geometry.zig
+index 14e5d9e8..52e353f8 100644
+--- a/zig/src/families/deepseek_v41/catalog_geometry.zig
++++ b/zig/src/families/deepseek_v41/catalog_geometry.zig
+@@ -8,6 +8,10 @@ fn note(f: cuda.Function, threads: u32, shared: u32, cluster: u32) void {
+     e.shared = @max(e.shared, shared);
+     e.cluster = @max(e.cluster, cluster);
+ }
++pub fn engramX8(f: dk.engram_x8.Functions) void {
++    note(f.pack, 256, 0, 1);
++    note(f.linear, 128, 0, 1);
++}
+ pub fn operators(f: dk.ops.Functions) void {
+     const o = dk.ops;
+     for (f.attn) |fun| note(fun, o.attn.NT, o.attn.SMEM, 1);
+@@ -24,6 +28,7 @@ pub fn operators(f: dk.ops.Functions) void {
+     for (f.gemv) |row| for (row, 0..) |fun, i| note(fun, o.rg.wide[i][0] * 32, 0, 1);
+     for (f.narrow) |row| for (row, 0..) |fun, i| note(fun, o.rg.narrow[i] * 32, 0, 1);
+     for (f.narrow_extra, 0..) |fun, i| note(fun, o.rg.narrow_extra[i][1] * 32, 0, 1);
++    if (f.router_select_logits) |fun| note(fun, 256, 0, 1);
+     for (f.pfd, 0..) |width, ki| for (width) |row| for (row, 0..) |fun, i| if (fun) |value| {
+         note(value, o.pfd.threads(i), o.pfd.smem(i, o.pfd.k2s[ki]), 1);
+     };
+diff --git a/zig/src/families/deepseek_v41/launch_bounds_test.zig b/zig/src/families/deepseek_v41/launch_bounds_test.zig
+index d4c345e6..13e167fb 100644
+--- a/zig/src/families/deepseek_v41/launch_bounds_test.zig
++++ b/zig/src/families/deepseek_v41/launch_bounds_test.zig
+@@ -112,5 +112,5 @@ test "DeepSeek bounds: the 1214 additions carry measured SM 121 use only on 13.3
+             checked += 1;
+         }
+     }
+-    try t.expectEqual(@as(usize, 70), checked);
++    try t.expectEqual(@as(usize, 76), checked);
+ }

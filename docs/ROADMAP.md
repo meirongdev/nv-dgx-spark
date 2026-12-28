@@ -11,7 +11,7 @@
 | # | 项目 | 说明 |
 |---|---|---|
 | 1 | **`dsv411214` 质量评测（aider-polyglot）** | `dsv411214` 吞吐与 128K Needle 基准已于 2026-12-19 实测补齐（[基准](../benchmarks/dsv411214-2026-12-19/README.md)）；自 V4-Flash（82.4%）后再无 aider-polyglot 编码质量跑分，待补测 |
-| 2 | **`dsv411214` 长稳态观测与后续可选升级** | 12-28 已落 `v1.6.1+` 10 个核心补丁（`0136–0151`，`7e64c7472ac5`），5h 真实流量单流解码 `67.7→84.7 tok/s`、余量最低 S1 6.29 / S2 6.11 GiB。后续跟进上游 `v1.6.2` 正式收编并按需评估 4.8 GiB High-IQ `head,mtp` overlay（[notes](../stacks/dsv411214/notes.md)） |
+| 2 | **`dsv411214` 长稳态观测与后续可选升级** | 12-28 已落 `v1.6.1+` 21 个核心补丁（`0136–0162`）+ CUDA `STREAM_SEARCH`（`08b9b16b7195`），32K/128K 冷 prefill 达 `3,488 / 3,393 tok/s`、C=1 `61.0 tok/s`、128K 压测双机余量 `7.39 GiB`。后续跟进上游 `v1.6.2` 或评估 `ArcFlash v1.5.0` 独立试验栈（[notes](../stacks/dsv411214/notes.md)） |
 | 3 | **S2 供电故障定位与电源侧自愈** | S2 分别于 08-15、11-15（13h 内两次）带载硬断电，无 BMC/WoL；已重装双机 2,200 MHz 限频。待办：对调 S1/S2 适配器确认故障归属；评估智能插座/PDU + BIOS always-on（[复盘](records/2026-08-15-s2-power-loss.md)） |
 | 5 | **客户端与 homelab LiteLLM 对齐 `dsv411214` 并改走 `:8001`** | 机器 B Qwen Code 与 homelab LiteLLM 已走 `:8001`；机器 A 待同步，homelab `llm_clients.py` 的 `DGX_DIRECT` 须确认 `:8001`，否则长会话 400（[gotchas #11](reference/gotchas.md)） |
 | 6 | **重部署 `node_exporter` 补盘指标** | `playbooks/node-exporter-deploy.yml` 已含 `--path.rootfs=/host`，线上容器尚未重跑致 homelab 缺 `node_filesystem_size_bytes`。动作：停服务窗口或确认无影响后跑 `make node-exporter-deploy` |
