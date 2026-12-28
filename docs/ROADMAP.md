@@ -1,6 +1,6 @@
 # DGX Spark Roadmap
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > 本文只回答两件事：**还剩什么没做**，和**为什么不做 / 何时重评**。已完成记录见 [CHANGELOG.md](CHANGELOG.md)。
 > **实施细节不写在这里**（R8 强制表格行 ≤ 300 字符）：每条只写现状、卡点与下一步，展开看链接文档。
 
@@ -11,13 +11,14 @@
 | # | 项目 | 说明 |
 |---|---|---|
 | 1 | **`dsv411214` 质量评测（aider-polyglot）** | `dsv411214` 吞吐与 128K Needle 基准已于 2026-12-19 实测补齐（[基准](../benchmarks/dsv411214-2026-12-19/README.md)）；自 V4-Flash（82.4%）后再无 aider-polyglot 编码质量跑分，待补测 |
-| 2 | **`dsv411214` 并发与长上下文观测** | 12-19 起 `PARALLEL=4` + `2M` KV 池（4 路每路 512K；spark-attic 借出显示保留区，加载完余量 S1 7.8 / S2 6.8 GiB）。待看稳态余量，再决定是否加到 2.5M；同时观察线上并发和 session cache 命中（[notes](../stacks/dsv411214/notes.md)） |
+| 2 | **`dsv411214` 长稳态观测与后续可选升级** | 12-28 已落 `v1.6.1+` 10 个核心补丁（`0136–0151`，`7e64c7472ac5`），5h 真实流量单流解码 `67.7→84.7 tok/s`、余量最低 S1 6.29 / S2 6.11 GiB。后续跟进上游 `v1.6.2` 正式收编并按需评估 4.8 GiB High-IQ `head,mtp` overlay（[notes](../stacks/dsv411214/notes.md)） |
 | 3 | **S2 供电故障定位与电源侧自愈** | S2 分别于 08-15、11-15（13h 内两次）带载硬断电，无 BMC/WoL；已重装双机 2,200 MHz 限频。待办：对调 S1/S2 适配器确认故障归属；评估智能插座/PDU + BIOS always-on（[复盘](records/2026-08-15-s2-power-loss.md)） |
-| 5 | **客户端与 homelab LiteLLM 对齐 `dsv411214`** | 机器 B（`mbpm5.local`）Qwen Code 已切 `DeepSeek-V4.1-Flash-1214` 并实发验证；机器 A（`Matthews-MacBook-Pro`）、codex `dgx` profile 及 homelab LiteLLM `dgx/main` 路由待同步（[clients.md](reference/clients.md)） |
+| 5 | **客户端与 homelab LiteLLM 对齐 `dsv411214` 并改走 `:8001`** | 机器 B Qwen Code 与 homelab LiteLLM 已走 `:8001`；机器 A 待同步，homelab `llm_clients.py` 的 `DGX_DIRECT` 须确认 `:8001`，否则长会话 400（[gotchas #11](reference/gotchas.md)） |
 | 6 | **重部署 `node_exporter` 补盘指标** | `playbooks/node-exporter-deploy.yml` 已含 `--path.rootfs=/host`，线上容器尚未重跑致 homelab 缺 `node_filesystem_size_bytes`。动作：停服务窗口或确认无影响后跑 `make node-exporter-deploy` |
 | 7 | **清理已删旧栈残留镜像（~100 GB）** | `vllm-qwen38fn:latest` 与 `vllm-node-dsv4:*` 仍留在节点 Docker 中；磁盘紧时优先删，但注意它们是最后副本（[k3s-orchestrator-retired.md](decisions/k3s-orchestrator-retired.md)） |
 | 8 | **`scripts/mem-floor.sh` 去硬编码** | 脚本仍写死已删栈名 `MODEL=qwen38-flash-next`；下次调内存旋钮前改为从 `stacks/PRIMARY` 读取或接收参数（[scripts/README.md](../scripts/README.md)） |
 | 9 | **DGX OS 7.5 → 7.6（内核 7.0 / 驱动 580.196.07，约 540 个包）** | 不为性能（引擎 CUDA/NCCL 在镜像里），为安全修复。要重启而且没有 BMC，等有人在机房再做；必须带 `kho=off`，装完重新验证 spark-attic，顺便对齐宿主 `libnccl2`（[SOP](runbooks/host-maintenance.md)） |
+| 10 | **Mac/homelab → S1 打通 Tailscale 直连** | S1 是硬 NAT（`MappingVariesByDestIP: true`、无 PortMapping、无 IPv6），远端常年走 DERP(hkg)，上传 8–120 KB/s。`:8001` 已兜住 400，提速需实验室网络给 S1 开 IPv6 或转发 UDP 41641 |
 
 ### 已知问题（不阻塞，长期留意）
 

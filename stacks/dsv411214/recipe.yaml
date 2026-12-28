@@ -1,20 +1,22 @@
 # dsv411214 —— DeepSeek-V4.1-Flash-1214 EXL3 v3 2.92 bpw (mul1) on 2× DGX Spark
-# (MiaAI-Lab v1.4.5 双机 recipe, 上游 TensorFold 原生 Zig 引擎, TP=2)
+# (MiaAI-Lab v1.6.1 双机 recipe, 上游 TensorFold 原生 Zig 引擎, TP=2)
 #
 # 本文件记录参数与选型理由；实际参数位于上游 scripts/config.sh + scripts/local.sh
 # (= stacks/dsv411214/local.sh)。
 
 upstream:
   repo: MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks
-  tag: v1.4.5
-  commit: e3571c7a           # 2026-12-17 "feat(patches): add 0107-0110 and release v1.4.5"
+  tag: v1.6.1
+  commit: 1035d447           # 2026-12-23 "Release v1.6.1: integrate #313 (VISION_ON_WORKER=auto) and #314 (patches 0134-0135 ...)"
   on_head: /home/admin/dsv41-1214-recipe
   engine: >-
     上游 ashhart/TensorFold @ 83b5b7f186570f74066f31454b43f499d54a8628 (Zig 0.17.0, sm_121) +
-    109 个 GB10/TP2 补丁 (zig/patches-upstream/0001–0110) + xgrammar v0.2.8 (libtfgrammar.so) +
+    144 个 GB10/TP2 补丁 (上游 v1.6.1 0001–0135 + stacks/dsv411214/patches-extra/0136–0151: HEAD_SCREEN 0-ULP 4-bit TC 筛选、
+    k2=12 8-warp split-K、SESSION_REWIND 中段改动复用、PREPARED_READERS/ADMIT_READERS 并行加载、长对话分段分词 memo、
+    top_k 预跑草稿保留、JsonCopy 转义代码拷贝草稿、lin2 17–64 行扩展) + xgrammar v0.2.8 (libtfgrammar.so) +
     GPU vision/video sidecar (dsv41-vision)。
     rank0 = tensorfold-dsv41 serve (OpenAI /v1/chat/completions, /v1/responses + Anthropic /v1/messages)，
-    rank1 = tf-dsv41 follow。跨节点解码走双轨 RoCEv2，DSpark 投机解码 + CopyDrafter + prediction。
+    rank1 = tf-dsv41 follow。跨节点解码走双轨 RoCEv2 (ext-verbs/TD inline<=924B, CPU 18 Cortex-X925 绑核)，DSpark W=5 + CopyDrafter + JsonCopy + HybridSpark + prediction。
 
 why_this_recipe: >-
   2026-12-18 横向评估 2× DGX Spark 上的主要 DeepSeek-V4.1-Flash-1214 配方：
@@ -49,13 +51,11 @@ weights:
     停旧栈后经 200G CX7 同步到 S1。
 
 image:
-  tag: tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9
+  tag: tensorfold-dsv41:dsv41-mul1-tp2-7e64c7472ac5
   base: nvcr.io/nvidia/pytorch:26.07-py3 (两台已有缓存 15b8de8baabe)
   build_workaround: >-
-    S1 经 xray-144 访问 GitHub/storage.googleapis.com 超时，使用 stacks/dsv411214/build-image-local-git.sh：
-    在 Mac 预拉 TensorFold @ 83b5b7f1、xgrammar v0.2.8 (+submodules)、libjpeg-turbo 3.1.4.1、libwebp 1.6.0
-    以及 generate_assets.sh 所需的 triton-ref/triton-tools，经本机 172.17.0.1 git/http 服务 + 清华 APT/PyPI 喂给构建；
-    Dockerfile 内全部 commit SHA 与 SHA-256 校验照常执行，tag 与 tf.hash label 严格等于上游 image_hash()。
+    2026-12-28 在 v1.6.1 (84df67098562，原目录备份于 S1 ~/dsv41-1214-recipe-v161-stock-backup-20261228) 之上合入
+    stacks/dsv411214/patches-extra/0136–0151 及 PR #316/#327/#356/#361 脚本转发，全程命中 S1 本地 BuildKit 与 Zig 编译缓存离线构建。
 
 local_deviations:   # 全在 stacks/dsv411214/local.sh
   WORKER: admin@192.168.200.102
@@ -68,21 +68,49 @@ local_deviations:   # 全在 stacks/dsv411214/local.sh
   CONTEXT: 1048576                      # 原生 1M 上下文（上游默认）
   POOL_TOKENS: 2097152                  # 2M 共享 FP8 MLA KV 池（3.50 GiB/rank；上游默认 1.5M，2026-12-19 装 spark-attic 后调大，4 并发每路 512K）
   PARALLEL: 4                           # 4 并发流 + SESSION_SLOTS=1 全槽前缀缓存（上游默认）
-  VISION_ON_WORKER: 1                   # dsv41-vision 放 S2 经 CX7 通信，给 S1 腾出 ~1.5–2 GiB 余量
+  VISION_ON_WORKER: 1                   # dsv41-vision 放 S2 经 CX7 通信（v1.5.2+ 默认空闲 60s 卸载），给 S1 腾出 ~1.5–2 GiB 余量
   VISION_MALLOC_TUNING: 1               # 限制 vision sidecar glibc arena 驻留
-  LOOP_GUARD: 1                         # 自动闭合陷入逐字重复循环的思考块
+  VISION_ADAPTIVE_TOKENS: 1             # 多图超 40K 视觉行时自适应缩放单图 grid，避免 HTTP 400 too_many_rows
+  VISION_EMBED_CACHE_MIB: 512           # 2026-12-28：512 MiB CPU LRU 视觉 embedding 缓存，同图二次请求 S2 编码 1,882→0 ms
+  LOOP_GUARD: 1                         # 自动闭合陷入逐字重复循环的思考块并继续出答案/工具调用（close 模式）
+  LOOP_GUARD_STOP: 0                    # 2026-12-28 实测关闭：stop 模式返 content_filter+reasoning_loop 会导致 ZeroCode 整任务报错
+  SESSION_MARKS: 1                      # 2026-12-28：在 system block 与回退点落快照，减少 60% 续接重算 ≥16K 开销
+  SESSION_REWIND: 1                     # 2026-12-28 (patch 0138)：会话中段编辑/压缩/分叉时复用共享 KV 页，仅重跑前 2,672 行
+  SESSION_RAM_MIB: 768                  # 2026-12-28：热前缀 RAM 缓存 256 → 768 MiB
+  ENGRAM_CACHE: 1468000                 # 2026-12-28：卡在 2M hash 表 0.7 负载因子内，缓存行数 2.8x，减少 NVMe io_uring 查表
+  GRAPHS_MAX: 48                        # 2026-12-28：24 → 48 keys（96 split graphs），消除混合长短上下文 graph 淘汰
+  PROGRAMS_MAX: 128                     # 2026-12-28：64 → 128 host program arenas
+  PF_MOE_FP8: 1                         # 2026-12-28：原生 sm_121 FP8 QMMA.16832 路由专家 EXL3 prefill（patch 0129）
+  PF_MOE_BF16_Y: 1                      # 2026-12-28：BF16 down2 输出减半写读带宽（patch 0130）
+  PF_ROUTER_TC: 1                       # 2026-12-28：Tensor Core prefill MoE router（patch 0130）
+  HEAD_SCREEN: 4                        # 2026-12-28 (patch 0136)：0-ULP 认证 4-bit TC 影子 lm_head 筛选（2.74→0.92 ms）
+  PREPARED_READERS: 4                   # 2026-12-28 (patch 0144)：4 线程并行直读 100 GiB /prepared 权重（91.7→~15s）
+  ADMIT_READERS: 16                     # 2026-12-28 (patch 0145)：16 线程并行校验量化组码本标记
+  HYBRID_SPARK: 1                       # 2026-12-28：32 行混合拷贝草稿
+  LOOKUP_MIN: 3                         # 2026-12-28：后缀拷贝草稿匹配起跳阈值 4 → 3 tokens
+  DSPARK_NARROW: 0                      # 2026-12-28：取消 C=1 窄草稿限流
+  DSPARK_FORCE_W: 5                     # 2026-12-28：全程跑满 W=5 FP8 Markov 图化草稿
+  MHC_PROJ_MIN_ROWS: 2                  # 2026-12-28：0059 延迟融合覆盖 2..5 行小验证窗口
+  COEF_LATE: 1                          # 2026-12-28：延迟 R=1 / DSpark mHC 系数发射
+  ROCE_CPU: 18                          # 2026-12-28：RoCE 忙轮询线程钉死 Cortex-X925 超大核 (CPU 18, 3.9 GHz)
+  ROCE_BLOCKS: 8                        # 2026-12-28：RoCE allreduce 8-block 网格
+  L2PF_O_NO_IX: 1                       # 2026-12-28：O-proj 跳过 indexer 权重 L2 预取
+  L2PF_PACE_GBPS: 210                   # 2026-12-28 (PR #350)：L2 预取速率模型 150→210 GB/s，单流 decode +5.4% / 32K prefill +3.3%
+  DENSE_PDL: 1                          # 2026-12-28：sm_121 Programmatic Dependent Launch
   PATH: 补 ~/.local/bin
 
 memory:
   upstream_guard: "scripts/memguard.sh (双机 MemAvailable < 2.0 GiB 持续 4 s 或 < 1 GiB 立即停本 rank)"
   repo_guard: "dgx-memwatch@dsv411214 (S1 systemd, warn 3% / crit 2% ×10，监控 S1+S2 作为第二道兜底)"
   measured: >-
-    2026-12-19 实测（每 rank 权重 99.3 GiB + 1.5M KV 池 2.62 GiB @ 1,790 B/tok + S2 dsv41-vision）：
-    空载 S1 5.3–6.0 GiB / S2 5.4 GiB；全程 128K prefill + C=4 压测 155 次 2s 采样最低点
-    S1 4.28 GiB (max 5.80 GiB) / S2 3.80 GiB (max 4.59 GiB)，全程零告警/零 OOM。
+    2026-12-28 v1.6.1+ (7e64c7472ac5, patches 0001–0135 + 0136–0151) + 2M KV 池 (spark-attic 2044 MiB/台)：
+    加载完 S1 9.6 / S2 10.0 GiB；90.6K + C=4 压测全程 112 次 2s 采样最低 S1 7.68 (max 9.24) / S2 8.00 (max 8.83) GiB；
+    上线后 5h 真实生产流量 Prometheus 15s 采样最低 S1 6.29 / S2 6.11 GiB（0 告警、0 stale、0 graph 淘汰）。
 
 measured:
-  load: "首次启动 567.8s（含权重加载 333s、首次写盘 prepared 缓存 81s、Zig 校准 22.4s）；后续重启读 prepared 缓存"
+  load: >-
+    首次启动 567.8s；2026-12-28 启用 PREPARED_READERS=4 + ADMIT_READERS=16 后，100.2 GiB prepared 读盘从 91.7s 降至 8.42s
+    (10.9×)，带首次 Zig 校准重启 64.1s，命中校准缓存的常规重启仅 38.6s。
   smoke: >-
     2026-12-19 make test + 容器内 PyAV 实测：/v1/models、thinking 开关与 reasoning_content 负验证、
     /v1/responses 7 档 effort 全 200、/v1/messages (disabled+adaptive) 全 200、RoCE 360 tok 发送 256 MB、
@@ -96,3 +124,11 @@ measured:
     代码 75.5–84.6 / 结构化 125.9–126.2 tok/s；T=1.0 top_k=20 thinking ON 散文 C=1 54.9–59.4 (中位 58.65, TTFT 253ms) /
     C=4 115.4–126.8 (中位 118.6) tok/s；冷 prefill 2K 2,394 / 8K 2,825 / 32K 2,997 (峰 3,018) tok/s；
     needle 8K/32K/128K 3/3 PASS (122.6K prefill 2,688 tok/s, TTFT 45.6s)。
+    2026-12-28 第二轮深度调优 (7e64c7472ac5, patches 0136–0151 + C=1 满宽草稿 / CPU 18 X925 绑核) S1 localhost 同口径实测：
+    冷 prefill 中位 2K 2,586 (+20.8% vs 未调优) / 8K 2,958 (+9.3%) / 32K 3,182 (峰 3,310, +12.1%) tok/s；
+    multi (5 reps) C=1 51.1–60.0 (中位 55.6; decode 50.1–59.8 中位 56.8) / C=2 聚合 81.9–96.7 (中位 94.37, +10.1%) /
+    C=4 聚合中位 132.09 (峰 136.7, 单流 34.6) tok/s；专项同探针 A/B：JsonCopy (1200 tok) 115.8→141.8 tok/s (+22.5%)、
+    T=1.0 top_k=20 思考开 (512 tok) 51.9→58.1 tok/s (+11.8%)；SESSION_REWIND 90.6K 提示冷读 29.9s → 90% 处修改仅 4.94s
+    (复用 81,664 tok, 6.0×) / 50% 处修改 16.82s (复用 45,312 tok)；5h 线上真实流量 Prometheus 单流解码 67.7→84.7 tok/s。
+    同日加 L2PF_PACE_GBPS=210 + VISION_EMBED_CACHE_MIB=512 后复测：decode 中位 56.77→59.84 (+5.4%, 峰 63.2)、
+    multi C=1 55.62→58.18 (+4.6%, 峰 61.4)、C=2 峰 99.1、32K prefill 3,182→3,289 (+3.3%)，同图二次推理 2.34→0.40s (S2 0ms cached)。

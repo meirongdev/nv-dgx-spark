@@ -6,7 +6,7 @@
 > 全景见 [docs/README.md](docs/README.md) · 拓扑见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 开放项与否决结论见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 <!-- BEGIN generated:primary -->
-> **当前主力栈**：`STACK=dsv411214`（DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.4.5, TensorFold Zig, DSpark 草稿)）· `100.97.87.120:8000` · served name `DeepSeek-V4.1-Flash-1214` · `tensorfold-zig / docker` · GPU 节点 `100.97.87.120 100.67.164.92`（由 `make stack-table` 生成，全表见 [docs/reference/stacks.md](docs/reference/stacks.md)）
+> **当前主力栈**：`STACK=dsv411214`（DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.6.1+ 0136–0151, TensorFold Zig, DSpark 草稿)）· `100.97.87.120:8000` · served name `DeepSeek-V4.1-Flash-1214` · `tensorfold-zig / docker` · GPU 节点 `100.97.87.120 100.67.164.92`（由 `make stack-table` 生成，全表见 [docs/reference/stacks.md](docs/reference/stacks.md)）
 <!-- END generated:primary -->
 
 - **两台主机**：`S1 / spark-ccf3`（`100.97.87.120`，head + API + NFS server，CX7 `192.168.200.101`）与 `S2 / spark-2435`（`100.67.164.92`，TP=2 rank1，CX7 `192.168.200.102`）。SSH 用 `admin@<host>` + `~/.ssh/vgio`（经 Tailscale DERP）。**无 BMC/IPMI 且 WoL 失效**，整机死机/断电必须人到现场。

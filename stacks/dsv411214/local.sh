@@ -1,4 +1,4 @@
-# 上游 MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks (v1.4.5) 的 scripts/local.sh ——
+# 上游 MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks (v1.6.1) 的 scripts/local.sh ——
 # 本仓库副本为事实源，stacks/dsv411214/preflight.sh 会校验其与 S1:/home/admin/dsv41-1214-recipe/scripts/local.sh 一致。
 # 上游 scripts/config.sh 以 bash source 它；环境变量优先于这里。
 
@@ -29,12 +29,64 @@ PARALLEL=4
 # 多模态 GPU vision/video sidecar 放 S2（worker）经 200G CX7 通信：
 # S1 还跑 API、spark-dashboard、sparkwall、node-exporter，余量本来就比 S2 紧；
 # 把约 1.5–2 GiB 的 dsv41-vision 放到 S2，两台余量更平衡。
+# VISION_ADAPTIVE_TOKENS=1：多图请求超 40K 视觉行时自适应缩放单图 grid，避免 HTTP 400 too_many_rows。
 VISION=1
 VISION_ON_WORKER=1
 VISION_MALLOC_TUNING=1
+VISION_ADAPTIVE_TOKENS=1
+# 512 MiB CPU LRU 视觉 embedding 缓存，多图多轮复用免反复经 CX7 调 S2 dsv41-vision
+VISION_EMBED_CACHE_MIB=512
 
-# 开启 --loop-guard：若思考块陷入逐字重复循环则自动闭合思考转入正文，不影响正常推理
+# 2026-12-28 修复：只开 --loop-guard（PR #356 的 close 模式）。触发时强制闭合思考块并继续出答案/工具调用。
+# 不再开 --loop-guard-stop：该模式会以 content_filter + reasoning_loop 直接掐死整轮，ZeroCode 收到后整个任务报错。
 LOOP_GUARD=1
+LOOP_GUARD_STOP=0
+
+# --- 2026-12-28 零重建调优（利用 v1.5.2/v1.6.1 内存回收释放的 ~3.5 GiB/台余量，不改 prepared_state）---
+# 1. 多锚点前缀快照 + RAM 会话缓存扩容（直击线上 60% 未命中计算来自「续接重算 ≥16K」）：
+#    在 system block 与回退点落快照，RAM 槽 256 → 768 MiB
+SESSION_MARKS=1
+SESSION_RAM_MIB=768
+
+# 2. Engram 页缓存与 CUDA Graph 槽位扩容：
+#    1,468,000 卡在 2M hash 表 0.7 负载因子（1,468,006）内，缓存行数 2.8x，省掉跳 4M 表的 ~750 MiB/rank；
+#    48 组 split row graphs + 128 host programs 消除长短上下文切换淘汰
+ENGRAM_CACHE=1468000
+GRAPHS_MAX=48
+PROGRAMS_MAX=128
+
+# 3. 原生 sm_121 FP8 QMMA.16832 路由专家 Prefill + BF16 down2 + Tensor Core router（patches 0129–0130）：
+#    不改 PF_4K 以保留 PREFILL_PIECES=1 并发解码插队平顺度，且免跑 20 min AOT 重检
+PF_MOE_FP8=1
+PF_MOE_BF16_Y=1
+PF_ROUTER_TC=1
+
+# 4. 投机拷贝草稿微调：32 行混合拷贝草稿 + 3-token 匹配起跳（100% 主模型验证无损）
+HYBRID_SPARK=1
+LOOKUP_MIN=3
+
+# --- 2026-12-28 第二轮深度调优（合入 patches 0136–0151 + C=1 无损满宽草稿 & Cortex-X925 绑核）---
+# 5. 会话中段修改/压缩/分叉免全量重算（patch 0138 / PR #316）：复用共享 KV 页，仅重跑变更点前 2,672 行
+SESSION_REWIND=1
+
+# 6. 0-ULP 认证 4-bit GS=64 Tensor Core 影子 lm_head 筛选（patch 0136 / PR #361，2.74→0.92 ms，失败闭式回退 BF16）
+HEAD_SCREEN=4
+
+# 7. 并行直读 /prepared 权重与码本校验（patches 0144–0145 / PR #327）：100 GiB 权重读取 91.7s → ~15s，零常驻内存
+PREPARED_READERS=4
+ADMIT_READERS=16
+
+# 8. 单流 C=1 无损满宽草稿 + 小窗口延迟融合 + RoCE 钉死 Cortex-X925 超大核（CPU 18，3.9 GHz）
+DSPARK_NARROW=0
+DSPARK_FORCE_W=5
+MHC_PROJ_MIN_ROWS=2
+COEF_LATE=1
+ROCE_CPU=18
+ROCE_BLOCKS=8
+L2PF_O_NO_IX=1
+# L2 预取速率模型 150 → 210 GB/s（PR #350 双机 RoCE 调优），不改变 prepared_state
+L2PF_PACE_GBPS=210
+DENSE_PDL=1
 
 # hf CLI 位于 ~/.local/bin，非登录 shell PATH 中默认没有
 export PATH="$HOME/.local/bin:$PATH"

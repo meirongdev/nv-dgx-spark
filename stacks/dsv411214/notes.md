@@ -5,12 +5,16 @@
 ## At a glance
 
 - **DeepSeek-V4.1-Flash-1214 TP=2** (`dsv411214`, **primary** since 2026-12-19, S1+S2):
-  MiaAI-Lab v1.4.5 (`e3571c7a`), `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` (EXL3 `mul1`, 2.92 bpw, ~199 GiB) +
-  1214 专属 Engram 双表 (~189 GiB 原始 → 按 rank 打包各 ~94 GiB，`io_uring` + `O_DIRECT` + 25 ms NVMe keepalive)，
-  上游 `ashhart/TensorFold @ 83b5b7f1` + patches `0001–0110`，
+  MiaAI-Lab v1.6.1 (`1035d447`) + 精选上游补丁 `stacks/dsv411214/patches-extra/0136–0151`（镜像 `7e64c7472ac5`），
+  `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` (EXL3 `mul1`, 2.92 bpw, ~199 GiB) +
+  1214 专属 Engram 双表 (~189 GiB 原始 → 按 rank 打包各 ~94 GiB，`io_uring` + `O_DIRECT` + 25 ms NVMe keepalive，`ENGRAM_CACHE=1468000`)，
+  上游 `ashhart/TensorFold @ 83b5b7f1` + 144 个补丁（`0001–0135` + `0136–0151`），
   `CONTEXT=1048576`（原生 1M），`POOL_TOKENS=2097152`（2M 共享 FP8 MLA KV 池，`1,790 B/tok`，`3.50 GiB/rank`，其中 1.97 GiB 放在 spark-attic 借出的显示保留区；4 路同时跑时每路最多 512K），
-  `PARALLEL=4`（含全槽前缀缓存 `SESSION_SLOTS=1` + 64 GiB NVMe `/sessions`），
-  `VISION=1` 且 `VISION_ON_WORKER=1`（GPU vision/video sidecar `dsv41-vision` 跑在 S2 `192.168.200.102:18950` 经 200G CX7 通信），`LOOP_GUARD=1`。
+  `PARALLEL=4`（`SESSION_SLOTS=1` + `SESSION_MARKS=1` + `SESSION_REWIND=1` + `SESSION_RAM_MIB=768` + 64 GiB NVMe `/sessions`），
+  `PF_MOE_FP8=1` + `PF_MOE_BF16_Y=1` + `PF_ROUTER_TC=1`（`sm_121` 原生 FP8 QMMA 路由专家 prefill），`HEAD_SCREEN=4`（0-ULP 4-bit TC 影子 `lm_head` 筛选），
+  `PREPARED_READERS=4` + `ADMIT_READERS=16`（常规冷启 `38.6 s`），`GRAPHS_MAX=48` + `PROGRAMS_MAX=128`，
+  `HYBRID_SPARK=1` + `LOOKUP_MIN=3` + `DSPARK_NARROW=0` + `DSPARK_FORCE_W=5` + `MHC_PROJ_MIN_ROWS=2` + `COEF_LATE=1` + `ROCE_CPU=18`（Cortex-X925 超大核）+ `ROCE_BLOCKS=8` + `L2PF_O_NO_IX=1` + `L2PF_PACE_GBPS=210` + `DENSE_PDL=1`，
+  `VISION=1` 且 `VISION_ON_WORKER=1` + `VISION_ADAPTIVE_TOKENS=1` + `VISION_EMBED_CACHE_MIB=512`（GPU vision/video sidecar `dsv41-vision` 跑在 S2 `192.168.200.102:18950` 经 200G CX7 通信，空闲 60s 自动卸载），`LOOP_GUARD=1` + `LOOP_GUARD_STOP=0`（close 模式）。
 - 同时暴露 OpenAI (`/v1/chat/completions`, `/v1/responses`) 与 Anthropic (`/v1/messages`, 含 `thinking.type: "adaptive"`) 路由，监听 `100.97.87.120:8000`。
 
 ## Operating notes
@@ -20,10 +24,50 @@
 - 重建镜像必须先跑 `stacks/dsv411214/build-image-local-git.sh`（经本地 `172.17.0.1:19418` 离线 SHA-256 校验 tarball + 清华 APT/PyPI + 复用既有 `0.17.0` `/opt/zig`），再以 `HF_HUB_OFFLINE=1` 跑上游 `prepare.sh`（`triton-ref-c4646171` 与 `triton-tools-c2ff5c72` 已预置在 S1 `~/.cache/dsv41-tensorfold/`）。
 - 节点常驻双层内存保护：上游 `scripts/memguard.sh`（2.0 GiB / 4 s，硬线 1 GiB）+ 本仓 `dgx-memwatch@dsv411214`（warn 3% ≈ 3.63 GiB / crit 2% ≈ 2.42 GiB × 10）。
 - ⚠️ 服务运行中绝不向 S1 拷大文件或构建镜像；重启或切栈前确认旧栈 `qwen38-watchdog` 保持禁用状态（`/home/admin/.qwen38-watchdog.disabled-20261219`）。
-- ⚠️ **改 `CONTEXT` / `POOL_TOKENS` / `PARALLEL` / `DRAFTS` 会让下次启动重跑 `prepare.sh`**（`prepared_state` 指纹变了），两个 rank 依次重新枚举 Triton AOT 需求，实测约 20 min，哪怕最后 `compiled: 0`。这类改动的停机按约 27 min 预算；配置不变时重启约 6 min。
+- ⚠️ **改 `CONTEXT` / `POOL_TOKENS` / `PARALLEL` / `DRAFTS` 或重编镜像会让下次启动重跑 `prepare.sh`**（`prepared_state` 指纹变了）；v1.6.0+ 已支持双 rank 并行枚举 AOT，配置不变时配合 `PREPARED_READERS=4` 常规重启仅 **`38.6 s`**。
+- **回滚原版 `v1.6.1`（`84df67098562`）**：S1 原目录备份于 `/home/admin/dsv41-1214-recipe-v161-stock-backup-20261228`，镜像仍保留在双机 Docker 中。
 - `local.sh` 要手动同步：先备份 S1 上的 `scripts/local.sh`，再 `scp stacks/dsv411214/local.sh` 过去。`make run` 的 preflight 会比对两边的 sha256，不一致就拒绝启动。
 
 ## History
+
+### 2026-12-28 22:12 — 零重建微调：`L2PF_PACE_GBPS=210` + `VISION_EMBED_CACHE_MIB=512`
+
+- **做法**：在 `local.sh` 新增 `L2PF_PACE_GBPS=210`（默认 `150`，PR `#350`）与 `VISION_EMBED_CACHE_MIB=512`（默认 `0`），不改 `prepared_state`；S1 旧版备份于 `scripts/local.sh.bak-20261228-pre-t1`。`make restart` 约 60 s 完成（含 21.6 s 首次新速率校准，后续重启仍 38.6 s），加载后 S1 `8.12 GiB`。
+- **同口径 A/B 实测（对比 `bench-r2-20261228`，产物 `/home/admin/bench-t1-20261228/`）**：
+  - `tools/bench.py`（5 reps）：`decode` 中位 **`56.77 → 59.84 tok/s`（`+5.4%`，区间 `57.9–63.2`，accepted/drafted `0.53 → 0.56`）**、`multi x1` **`55.62 → 58.18 tok/s`（`+4.6%`，峰 `61.4`）**、`multi x2` 峰 **`99.1 tok/s`**（中位 `93.01`，`-1.4%`）、`multi x4` 中位 `128.78`（峰 `133.9`，压测期间每 30 s 有 LiteLLM 双并发探针撞车）。
+  - 冷 prefill（3 reps）：32K 中位 **`3,182.4 → 3,288.9 tok/s`（`+3.3%`，峰 `3,300.0`，TTFT `9.87 → 9.54 s`）**；8K `2,949`（持平）；2K `2,477`（第 3 轮撞探针）。
+  - `VISION_EMBED_CACHE_MIB=512`：同图换问第二次调用由 `2.342 s` 降至 **`0.403 s`（`5.8×`）**，S2 `dsv41-vision` 日志确认 `1882 ms → 0 ms (cached)`。
+  - 压测全程 67 次 2s 采样最低 **S1 `7.88` / S2 `9.15 GiB`**。
+
+### 2026-12-28 16:06 — 第二轮深度调优：合入 10 个上游核心补丁（`0136–0151`）+ `C=1` 满宽草稿 / Cortex-X925 绑核
+
+- **补丁与脚本集成（镜像 `tensorfold-dsv41:dsv41-mul1-tp2-7e64c7472ac5`）**：在停栈后备份原 `v1.6.1` 至 S1 `/home/admin/dsv41-1214-recipe-v161-stock-backup-20261228`，将上游待合入 PR `#361`（`0136` `HEAD_SCREEN=4` 0-ULP 4-bit TC 影子 `lm_head`）、`#362`（`0137` `k2=12` 8-warp split-K）、`#316`（`0138` `SESSION_REWIND=1`）、`#327`（`0144–0145` `PREPARED_READERS=4` / `ADMIT_READERS=16`）、`#331`（`0146–0147` 长对话分段分词 memo）、`#334`（`0148` `top_k` 预跑草稿保留）、`#338`（`0150` `JsonCopy` 转义代码拷贝草稿）、`#339`（`0151` `lin2` 17–64 行扩展）重定基收存于 `stacks/dsv411214/patches-extra/`，合入 PR `#316/#327/#356/#361` 脚本转发（Ubuntu Bash 5.2 `test_scripts.py` `208/208 OK`）；经 `lscpu -e` 确认 GB10 CPU `5–9` / `15–19` 为 `3.9 GHz` Cortex-X925 超大核，在 `local.sh` 启用 `ROCE_CPU=18`、`ROCE_BLOCKS=8`、`DSPARK_NARROW=0`、`DSPARK_FORCE_W=5`、`MHC_PROJ_MIN_ROWS=2`、`COEF_LATE=1`、`L2PF_O_NO_IX=1`、`DENSE_PDL=1`；原启用的 `LOOP_GUARD_STOP=1` 因线上 ZeroCode 收到 `content_filter + reasoning_loop` 会整任务报错，已于 `21:45` 改为 `LOOP_GUARD_STOP=0`（保留 `LOOP_GUARD=1` close 模式，强制闭合思考块后继续输出）。
+- **构建与冷启耗时**：全程命中 S1 本地 BuildKit 缓存构建完成并经 200G CX7 同步 S2，AOT 核验 `134/134 had, compiled: 0`；带首次 Zig 校准重启仅 `64.1 s`，21:46 命中校准缓存的常规重启实测 **100.2 GiB 读盘 `8.42 s`（vs 旧 `91.7 s`，`10.9×`），整机加载仅 `38.6 s`**。
+- **验收与同口径 A/B 实测（S1 localhost，warm，2,200 MHz，原始产物 `/home/admin/bench-r2-20261228/`）**：
+  - `make test` 身份、思考、`/v1/responses` 全 7 档、`/v1/messages`、RoCE（352 tok 发 253 MB）及 `validate.py`（S2 图像、21.8K 长上下文 `6.9 s`）通过（`concurrent==solo` `5/8` 属 `EXPERT_TOPP=0.85` 既有浮点漂移）；日志确认 `HEAD_SCREEN=4`、`SESSION_MARKS`、`SESSION_REWIND` 均加载。
+  - **专项同探针 A/B**：`JsonCopy`（1,200 tok JSON 转义代码，3 reps）中位 **`115.8 → 141.8 tok/s`（`+22.5%`，区间 `133.7–143.4`）**；`T=1.0 top_k=20` 思考开（512 tok，3 reps）中位 **`51.9 → 58.1 tok/s`（`+11.8%`，区间 `57.7–59.2`）**。
+  - **`SESSION_REWIND=1` 实测（90.6K 提示）**：冷读 `29.89 s`（`cached=0`）→ 重复 `0.23 s`（`90,592`）→ **90% 处编辑 `4.94 s`（复用 `81,664 tok`，`6.0×` 提速）** → 50% 处编辑 `16.82 s`（复用 `45,312 tok`）。
+  - **`tools/bench.py` 并发与冷 Prefill**：`multi C=2`（5 reps）中位 **`85.68 → 94.37 tok/s`（`+10.1%`，峰 `96.7`）**；`multi C=4` 中位 **`132.09 tok/s`（峰 `136.7`，集群新纪录）**；冷 prefill 2K `2,586`（`+20.8%` vs 未调优）/ 8K `2,958`（`+9.3%`）/ 32K `3,182`（峰 `3,310`，`+12.1%`）tok/s。
+  - **内存与 5h 生产稳态**：压测全程 112 次采样最低 S1 `7.68` / S2 `8.00 GiB`；上线后 5h 真实流量 Prometheus 统计单流解码由调优前 `67.7` 升至 **`84.7 tok/s`**、未命中 prefill `866 → 1,043 tok/s`、token 加权缓存命中 **`93%`**、排队占比 `21% → 15%`，最低 `MemAvailable` S1 `6.29` / S2 `6.11 GiB`，`fleet-doctor.py` 全绿。
+
+### 2026-12-28 13:51 — 对齐 `v1.6.1` + 零重建缓存/FP8 MoE Prefill 调优 + 清理 200 GiB 旧 prepared 缓存
+
+- **背景与线上诊断**：双机于 12-27 20:18 升至 `MiaAI-Lab v1.6.1`（镜像 `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562`，含 `v1.5.0` RoCE `ext-verbs/TD` 924B inline、`v1.5.2` 内存回收默认项与 patches `0001–0135`）。17h 真实流量（246 个真实请求、17.4 万生成 token）Prometheus 单流解码 `67.7 tok/s`、最低 `MemAvailable` 升至 **S1 `7.09` / S2 `6.96 GiB`**（`0` 超时、`0` stale），但 **60% 未命中计算来自「已有会话续接重算 ≥16K」**。
+- **元数据与磁盘清理**：对齐 `stack.env`/`recipe.yaml` 至 `v1.6.1`，重装 `dgx-memwatch@dsv411214` 并读回新横幅；删掉双机 12-19 残留的 `v1.4.5` `/prepared` 目录（S1 `677d2e47…`、S2 `b9f15847…`，共释放 **~200 GiB**）；机器 B（`mbpm5.local`）Qwen Code 直连 DGX 端点改为 `:8001` 缓冲入口并实发验证通过（`'MBPM5-8001-\nOK'`，`10 tok`）。
+- **零重建调优（`local.sh`，不改 `prepared_state`）**：开启 `SESSION_MARKS=1`、`SESSION_RAM_MIB=768`、`ENGRAM_CACHE=1468000`、`GRAPHS_MAX=48`、`PROGRAMS_MAX=128`、`PF_MOE_FP8=1`、`PF_MOE_BF16_Y=1`、`PF_ROUTER_TC=1`、`VISION_ADAPTIVE_TOKENS=1`、`HYBRID_SPARK=1`、`LOOKUP_MIN=3`（旧版备份为 `scripts/local.sh.bak-20261228-pre-tune`）。
+- **重启与 A/B 实测（S1 localhost，warm，2,200 MHz）**：
+  - 读 `/prepared` 缓存启动仅 **`144.5 s`**（总停机约 2.4 min），加载后 **S1 `10.0` / S2 `10.3 GiB`**（最坏服务点 `8.16 GiB`）。
+  - `make test` 身份、思考、`/v1/responses` 全 7 档、`/v1/messages`、RoCE（326 tok 发 218 MB）及 `validate.py`（含 S2 图像、21.8K 长上下文 `7.5 s → 6.9 s`）通过（`concurrent==solo` 仍为既有 `6/8`）。
+  - **`tools/bench.py --compare` 冷 prefill 中位**：2K `2,140.7 → 2,674.8 tok/s`（**`+24.9%`**）、8K `2,706.9 → 2,939.5 tok/s`（**`+8.6%`**）、32K `2,838.8 → 3,281.1 tok/s`（**`+15.6%`**，峰 `3,286.4`，TTFT `11.07 → 9.57 s`）。
+  - **`tools/bench.py --compare` decode/multi**：`multi x1` `57.0–61.2`（中位 `58.89 tok/s`，`+1.1%`）、`multi x2` `79.4–92.3`（中位 `85.68`）、`multi x4` 聚合中位 `127.18 → 131.73 tok/s`（**`+3.6%`**，峰 **`135.0`**，单流 `32.9 → 34.8`）；全程 47 次 2s 采样最低 **S1 `8.80` / S2 `8.16 GiB`**，`fleet-doctor.py` 全绿。
+
+### 2026-12-19 19:20 — S1 加 nginx 缓冲入口 `:8001`（栈不停服）
+
+- **起因**：机器 B（`mbpm5.local`）上 codex 默认直连 `:8000`，长会话随机 400 `incomplete request body`。查上游源码：TensorFold 读请求体总时限写死为 `30 s + size/64 KiB/s`（`http_deadline.zig`，无旗标）；Mac → S1 走 DERP(hkg)（S1 硬 NAT），上传常只有 8–120 KB/s。
+- **复现**：S1 本机 600 KB 体 `--limit-rate 10k` 直连 `:8000` → 40.0 s 回 400，只收到 410 KB。
+- **做法**：`make ingress-install` 装 `nginx` 1.24（apt 干跑只新装 `nginx` + `nginx-common`，零升级），配置由 `scripts/ingress-buffer.sh` 从注册表渲染；收完整个请求体再转 `127.0.0.1:8000`，响应不缓冲。nginx 3 个进程 RSS 共约 16 MiB。
+- **验收**：同一 600 KB @ 10 KB/s 经 `:8001` 58.6 s 后 200、生成 `'INGRESS-OK'`（6 tok）；Mac 经 DERP 450 KB @ 8 KB/s 55.0 s 后 200、生成 `'DERP-OK'`（5 tok）；`/v1/responses` 流式经入口 74 个 delta 逐块到达（首 token 0.33 s）；经入口取消请求 → `403 loopback_only`（直连 → 404），本机管理权限没有外泄。
+- **待跟进**：客户端端点在 homelab 仓库（codex `DGX_DIRECT`、LiteLLM `api_base`）改到 `:8001`，见 [ROADMAP #5](../../docs/ROADMAP.md)。
 
 ### 2026-12-19 10:10 — 两台只升 docker / containerd / nvidia-container-toolkit
 

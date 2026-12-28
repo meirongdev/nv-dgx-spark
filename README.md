@@ -13,7 +13,7 @@ All lifecycle operations run through `Makefile` + the `stacks/` registry (plain 
 <!-- BEGIN generated:stacks -->
 | 栈 | 节点 | 端点 | 引擎 / 运行时 | 状态 |
 |---|---|---|---|---|
-| **DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.4.5, TensorFold Zig, DSpark 草稿)**<br>`STACK=dsv411214` | 2 | `:8000` `DeepSeek-V4.1-Flash-1214` | tensorfold-zig / docker | **primary (2026-12-19 起) —— 占两台 TP=2** |
+| **DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.6.1+ 0136–0151, TensorFold Zig, DSpark 草稿)**<br>`STACK=dsv411214` | 2 | `:8000` `DeepSeek-V4.1-Flash-1214` | tensorfold-zig / docker | **primary (2026-12-19 起) —— 占两台 TP=2** |
 | DeepSeek-V4.1-Flash-1017 EXL3 2.9bpw 双机 TP=2 (MiaAI-Lab recipe, TensorFold Zig, DSpark 草稿)<br>`STACK=dsv41` | 2 | `:8000` `DeepSeek-V4.1-Flash-1017` | tensorfold-zig / docker | rollback (1017, 2026-12-19 让位给 dsv411214) |
 | GLM-5.3-Flash EXL3 4bpw<br>`STACK=glm53` | 2 | `:8888` `GLM-5.3-Flash-EXL3` | vllm-exl3 / docker | rollback (TP=2, GLM) —— 850K ctx |
 | Qwen3.8-Flash-Next NVFP4 单机 (bilikaz hibrid48, K=5 MTP)<br>`STACK=hibrid48` | 1 | `:18300` `qwen3.8-flash-next` | vllm-hibrid48 / docker | rollback (S2 单机) —— 2026-09-30 让位给 hibrid48tp2 |
@@ -53,7 +53,7 @@ make smartctl-exporter-deploy  # systemd, :9633, 两台（NVMe SMART）
 - **[Docs Portal](docs/README.md)**：分层索引、阅读顺序与写文档入口（规则见 [docs/RULES.md](docs/RULES.md)）。
 - **[Architecture](docs/ARCHITECTURE.md)**：双机 GB10 硬件拓扑、CX7 200G 直连、注册表模型与 `homelab` 跨仓边界。
 - **[Stacks Reference](docs/reference/stacks.md)**：模型栈清单与各回滚栈陷阱。
-- **[Known Gotchas](docs/reference/gotchas.md)**：10 条真金白银踩出来的跨栈硬坑。
+- **[Known Gotchas](docs/reference/gotchas.md)**：11 条真金白银踩出来的跨栈硬坑。
 - **[Roadmap](docs/ROADMAP.md)** · **[Changelog](docs/CHANGELOG.md)**：还剩什么没做 / 否决重评表 · 重大里程碑与换栈史。
 - **[Runbooks](docs/runbooks/README.md)**：换主力栈（[stack-switch.md](docs/runbooks/stack-switch.md)）与宿主 OS 维护（[host-maintenance.md](docs/runbooks/host-maintenance.md)）。
 

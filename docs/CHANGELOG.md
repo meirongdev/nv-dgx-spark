@@ -1,11 +1,13 @@
 # DGX Spark Changelog
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-28
 > 重大基础设施变更与主力栈演进，一条一行，按时间倒序。
 > 还剩什么没做见 [ROADMAP.md](ROADMAP.md)；当前架构与栈表见 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [reference/stacks.md](reference/stacks.md)。
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-28 | **`dsv411214` 两轮深度调优（v1.6.1+ `0136–0151` / `7e64c7472ac5`）**：冷启 `144.5→38.6 s`、32K 冷 prefill +12–16%、JsonCopy +22.5%、`top_k=20` +11.8%、90K 中段改写 `6.0×`、C=2 `94.4` / C=4 峰 `136.7 tok/s`，清 ~200 GiB 旧缓存，B 机切 `:8001`（[notes](../stacks/dsv411214/notes.md)） |
+| 2026-12-19 | **S1 加 nginx 请求缓冲入口 `:8001`**：TensorFold 读体时限 30 s + size/64 KiB/s，DERP 慢上传致长会话 400；经入口 600 KB @ 10 KB/s 实测 200，`:8000` 不动、不停服（[gotchas #11](reference/gotchas.md)） |
 | 2026-12-19 | **`dsv411214` KV 池 1.5M → 2M + 双机升容器运行时**：4 并发每路 512K（1.97 GiB 放在保留区）；docker 29.6.2 / containerd 2.2.5 / toolkit 1.20.3 两台对齐；改池触发 AOT 重新枚举，停机 26.6 min（[notes](../stacks/dsv411214/notes.md)） |
 | 2026-12-19 | **两台改为无头 + spark-attic 借出显示保留区**：S1 去桌面（+0.23 GiB），自编 580.173.02 驱动 shim，每台借出 2044 MiB 给 KV 池；加载完余量 S1 5.75→8.48、S2 5.4→7.4 GiB（[gb10-tuning.md](reference/gb10-tuning.md)） |
 | 2026-12-19 | **主力栈升级：`dsv41` → `dsv411214`（DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw, MiaAI-Lab v1.4.5）**：1M ctx / 1.5M KV（1,790 B/tok）+ S2 卸载 vision/video sidecar；C=4 125.3 tok/s、Needle 128K 3/3 全过（[notes.md](../stacks/dsv411214/notes.md) · [基准](../benchmarks/dsv411214-2026-12-19/README.md)） |
