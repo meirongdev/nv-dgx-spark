@@ -15,6 +15,11 @@
 _remote_launch(){ echo "/home/$STACK_SSH_USER/${STACK_ID}-launch.sh"; }
 _remote_bootlog(){ echo "/home/$STACK_SSH_USER/${STACK_ID}-start.log"; }
 
+# 自动恢复(dgx-recover@<stack>,scripts/stack-recover.sh)靠这个标记知道「是人要停」:
+# stop 先挂起它再停,start 解除。head 上没装自动恢复时两句都是空操作。
+_recover_hold(){ echo "[ ! -d \$HOME/dgx-recover ] || echo \"\$(date '+%F %T') make stop\" > \$HOME/dgx-recover/$STACK_ID.hold;"; }
+_recover_release(){ echo "rm -f \$HOME/dgx-recover/$STACK_ID.hold \$HOME/dgx-recover/$STACK_ID.cycle;"; }
+
 adapter_is_running(){   # rc=0 表示在跑
   [ -n "${STACK_CONTAINERS:-}" ] || return 1
   sshx "$STACK_HEAD" \
@@ -34,18 +39,19 @@ adapter_start(){
   if [ "${STACK_TMUX:-0}" = "1" ]; then
     local sess="${STACK_ID}-start" log; log=$(_remote_bootlog)
     sshx "$STACK_HEAD" \
-      "tmux kill-session -t $sess 2>/dev/null; \
+      "$(_recover_release) \
+       tmux kill-session -t $sess 2>/dev/null; \
        tmux new-session -d -s $sess '$cmd 2>&1 | tee $log'"
     echo "  已在 $STACK_HEAD 的 tmux '$sess' 里启动"
     echo "  跟进: make boot-log STACK=$STACK_ID   状态: make status STACK=$STACK_ID"
   else
-    sshx "$STACK_HEAD" "$cmd"
+    sshx "$STACK_HEAD" "$(_recover_release) $cmd"
     echo "  加载约 ${STACK_LOAD_TIME:-未知};poll: make status STACK=$STACK_ID"
   fi
 }
 
 adapter_stop(){
-  sshx "$STACK_HEAD" "$STACK_STOP_CMD"
+  sshx "$STACK_HEAD" "$(_recover_hold) $STACK_STOP_CMD"
 }
 
 adapter_restart(){

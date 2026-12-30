@@ -1,4 +1,4 @@
-.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check docs-check docs-health check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall ingress-install ingress-status ingress-test ingress-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
+.PHONY: venv install ping facts cmd inventory all clean tmux-cmd tmux-attach tmux-list tmux-kill modelscope-download run stop restart status logs logs-worker boot-log load preflight info test stacks stack-info switch stack-table stack-check docs-check docs-health check preflight-test memwatch memwatch-check memwatch-reset memwatch-install memwatch-status memwatch-uninstall memwatch-test recover-install recover-status recover-uninstall recover-test clock-cap-apply clock-cap-reset clock-cap-status clock-cap-verify clock-cap-install clock-cap-uninstall ingress-install ingress-status ingress-test ingress-uninstall node-exporter-deploy node-exporter-status node-exporter-stop node-exporter-logs smartctl-exporter-deploy smartctl-exporter-status smartctl-exporter-stop smartctl-exporter-logs
 
 # Ansible inventory file
 INVENTORY := inventory.ini
@@ -294,7 +294,7 @@ docs-check:
 docs-health:
 	@python3 scripts/check-docs.py --health
 
-check: stack-check docs-check preflight-test memwatch-test
+check: stack-check docs-check preflight-test memwatch-test recover-test
 
 # 互斥自检的回归(纯本地,探测打桩)。它守的是 gotcha #2 —— 两个栈抢同一份 GPU
 # 内存会 OOM 整机,而这两台没有 BMC。⚠️ 改 stacks/_lib/preflight.sh 之前必跑。
@@ -345,6 +345,25 @@ memwatch-uninstall:        # 停用节点驻留实例(换栈时对旧栈跑)
 # 去抖逻辑回归(纯本地,不碰集群)。改 tick() 前必跑。
 memwatch-test:
 	bash scripts/test-mem-watch.sh
+
+# ===========================================================================
+# 崩溃 / 重启后自动把两端成对拉起(栈 head 上的 systemd 服务 dgx-recover@<stack>)
+# ===========================================================================
+# 「容器还在但没在跑」= 崩了,拉起;「容器没了」= make stop 或内存看门狗停的,不插手。
+# 所以停栈只用 make stop:直接 docker stop 会在约 1 分钟后被它撤销。
+# 判断规则见 docs/reference/auto-mitigation.md §4。
+recover-install:           # 装/更新,不停服(改过 stack-recover.sh 或任何一个 stack.env 后重跑)
+	@scripts/recover-node.sh install $(STACK)
+
+recover-status:            # 是否在跑、副本是否落后、现在会怎么做、最近日志
+	@scripts/recover-node.sh status $(STACK)
+
+recover-uninstall:         # 停用(换栈时对旧栈跑)
+	@scripts/recover-node.sh uninstall $(STACK)
+
+# 判断逻辑回归(纯本地,不碰集群)。改 stack-recover.sh 前必跑。
+recover-test:
+	bash scripts/test-stack-recover.sh
 
 # ===========================================================================
 # GB10 GPU 时钟上限(能效)

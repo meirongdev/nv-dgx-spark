@@ -1,6 +1,6 @@
 # DGX Spark 架构总览
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > 单页架构与边界总览：双机 NVIDIA DGX Spark（GB10 Blackwell）推理集群、网络拓扑与跨仓职责。
 > 各栈实时状态与身份见 [reference/stacks.md](reference/stacks.md)（机器真源：`stacks/PRIMARY` + `stacks/*/stack.env`）。
 
@@ -37,7 +37,7 @@
 | OS / 内核 | Ubuntu 24.04 ARM64 · `6.17.0-1031-nvidia`（保留 `1029` / `1014` 回退） | 升级流程与驱动 pin 见 [runbooks/host-maintenance.md](runbooks/host-maintenance.md) |
 | GPU / 驱动 | GB10 Blackwell · Driver `580.173.02` / CUDA 13.0 | 128 GB LPDDR5X CPU+GPU 共享统一内存；`nvidia-smi` 每进程内存报 `[N/A]` |
 | 运行时 | 纯 Docker（无编排器，2026-09-20 卸载 k3s 与 Cilium） | 拆除原因与历史见 [decisions/k3s-orchestrator-retired.md](decisions/k3s-orchestrator-retired.md) |
-| 内存与保护 | Swap 关闭；节点驻留看门狗 `dgx-memwatch@<stack>` + 上游 `memguard.sh`（`dsv41`） | 原理与阈值见 [reference/auto-mitigation.md](reference/auto-mitigation.md) |
+| 内存与保护 | Swap 关闭；节点驻留看门狗 `dgx-memwatch@<stack>` + 上游 `memguard.sh`；崩溃或重启后由 `dgx-recover@<stack>` 成对拉起（`dsv411214`） | 原理与阈值见 [reference/auto-mitigation.md](reference/auto-mitigation.md) |
 | GPU 频率 | 两台对称限频 `2,200 MHz`（`gb10-clock-cap.service`） | 实测与时间线见 [reference/gb10-tuning.md](reference/gb10-tuning.md) |
 | 上联与 DNS | 实验室 DHCP 不发 DNS；静态 DNS `223.5.5.5, 119.29.29.29` | 勿覆盖配置（[reference/gotchas.md](reference/gotchas.md) #5） |
 | 外部网络 | 中国大陆；镜像走 daocloud / 南大源，权重走 ModelScope，S1 有 xray 代理 | 拉取与代理冲突见 [reference/china-network-mirrors.md](reference/china-network-mirrors.md) |

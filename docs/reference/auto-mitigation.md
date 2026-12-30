@@ -1,6 +1,6 @@
-# 防宕机自动化：宿主机内存看门狗与告警
+# 防宕机自动化：内存看门狗、崩溃自动恢复与告警
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-30
 > Status: 生效事实
 > **适用边界**：软件减载只防「统一内存 OOM 冻死整机、僵尸 TP 组、排队饱和」等软件故障，**防不了供电断电**（2026-08-15 / 11-15 S2 断电属电源侧问题，见 [2026-08-15 复盘](../records/2026-08-15-s2-power-loss.md)）。
 
@@ -10,6 +10,7 @@
 |---|---|---|---|
 | **节点驻留内存看门狗**（`dgx-memwatch@<stack>`） | 在整机 OOM 前成对停掉推理栈，保住 `sshd`/监控 | **本仓库** `scripts/mem-watch.sh` + `memwatch-node.sh`（head 上 systemd，对端走 200G） | ✅ **现役主力防线**（2026-10-27 起） |
 | **上游 `memguard.sh`**（`dsv41` 专属） | 双机本机监控，`< 2.5 GiB` 持续 4s 或 `< 1 GiB` 立即 kill 本 rank | S1 `/home/admin/dsv41-recipe/scripts/memguard.sh`（随 `dsv41` 启停） | ✅ 与 `dgx-memwatch@dsv41` 双重运行 |
+| **崩溃 / 重启自动恢复**（`dgx-recover@<stack>`） | 容器崩溃或机器重启后成对拉起两端，不用等人 | **本仓库** `scripts/stack-recover.sh` + `recover-node.sh`（head 上 systemd） | ✅ `dsv411214` 已装（2026-12-30），规则见 §4 |
 | **Prometheus 告警规则** | 节点掉线、PSI 内存压力、OOMKill、SMART、引擎排队/宕机 | **`homelab` 仓库** `prometheus-rules.yaml` | ✅ 宿主机规则生效；三条引擎告警已改为 `tensorfold:*` / `vllm:*` 并集（`dgx-vllm-dashboard` 仍按 `tensorfold:*` 画） |
 | ~~容器 / k8s cgroup 内存上限~~ | ~~容器层拦 OOM~~ | — | ❌ **已否决**（GB10 统一内存绕过 cgroup，见 §1） |
 
@@ -83,3 +84,30 @@ make memwatch-check   [STACK=<id>]     # 仅打印 available%（⚠️ 不跑绑
 | 内存压力 | ✅ `DgxSparkMemoryPressure`（PSI stall > 10%）+ `DgxSparkOOMKill`（0 容忍） | 原 `MemAvailable%` 告警（A1/A2）因常驻模型致长期低水位无预测力已否决 |
 | 磁盘 SMART | ✅ 由 homelab `storage-alerts.yaml` 自动覆盖 `smartctl-dgx-spark` | 覆盖健康状态、介质错误与 NVMe 磨损 |
 | 引擎层（vLLM / TensorFold） | ✅ `DgxSparkRequestsQueued`、`DgxSparkInferenceDown/Stuck/Restarted` 已改 `tensorfold:*` / `vllm:*` 并集；A3 KV>90% 已删 | 详见 `homelab` `docs/reference/litellm-upstreams.md`；`dgx-vllm-dashboard` 仍按 `tensorfold:*` 画 |
+
+---
+
+## 4. 崩溃与重启后自动恢复（`scripts/stack-recover.sh`）
+
+栈 head 上的 systemd 服务 **`dgx-recover@<stack>`** 每 20 s 看一次两台的容器。只有 `stack.env` 写了 `STACK_RECOVER_CMD` 的栈装得上（目前只有 `dsv411214`）。
+
+| 看到什么 | 怎么做 |
+|---|---|
+| 容器还在但没在跑，连续 3 次（约 1 分钟） | 成对拉起两端；一小时内最多 3 次，动手前分别等约 1、3、9 分钟，用完就挂起等人 |
+| 容器已经不在 | 是 `make stop` 或内存看门狗停的（停完会删容器），不插手 |
+| 有一台读不到（S2 断电、200G 断） | 等它回来，不消耗次数 |
+| 容器从没生成成功过 | 刚换的配置起不来，留给人看，不反复试 |
+| 别的栈在跑，或有人正在启停 | 不插手 |
+
+- **停栈只用 `make stop`**。直接 `docker stop` / `docker kill` 会留下容器，约 1 分钟后就被当成崩溃拉起来。`make stop` 先在 head 写挂起标记 `~/dgx-recover/<id>.hold` 再停；正在拉起时执行也会立刻中止。`make run` / `make restart` 解除挂起。
+- **和内存看门狗的关系**：`dgx-memwatch` 触发过（`/tmp/.<stack>-memwatch-fired` 还在）就一律不拉，要先 `make memwatch-reset`；上游 `memguard.sh` 杀掉的（退出码 137）会拉起。
+- **不看退出码**：引擎被正常停掉时也常以 70 退出（`dsv411214` 最近 8 次停机里有 7 次）。上游 recipe 自带的 systemd 单元按「非 0 就重启」判断，会撤销人的停机，所以没有用它。
+- **管不到的**：进程还在但不出 token（僵尸 TP 组，[gotchas.md](gotchas.md) #1）不会触发；S2 断电仍要人去开机，开机后会自己接上。
+- 启动日志与 `make run` 是同一个文件（`make boot-log`）；它的判断记录在 head 的 `~/dgx-recover/<id>.log`。
+
+```bash
+make recover-install   [STACK=<id>]   # 部署/更新，不停服；改了 stack-recover.sh 或任何一个 stack.env 后重跑
+make recover-status    [STACK=<id>]   # 服务状态、副本是否落后、现在会怎么做、最近日志
+make recover-uninstall [STACK=<id>]   # 停用（换栈时对旧栈跑）
+make recover-test                     # 纯本地回归
+```

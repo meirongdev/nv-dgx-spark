@@ -32,7 +32,7 @@ make switch TO=<new-id>
 
 ## 2. 人工收尾清单（机器够不着）
 
-### 2.1 迁移节点驻留内存看门狗
+### 2.1 迁移节点驻留内存看门狗与自动恢复
 
 `make switch` 不会自动迁移 systemd 看门狗（某些低余量栈如 `hibrid48` 需人工决策阈值）：
 
@@ -43,6 +43,13 @@ make memwatch-status    STACK=<new-id>    # 读回启动横幅与节点视角 av
 ```
 
 ⚠️ **`make memwatch-check` 不能代替验收**——`--once` 在绑定自检前就 `exit 0`。
+
+自动恢复也不会自动迁移。旧栈已被 `make stop` 挂起，忘了卸也不会撞车；新栈的 `stack.env` 写了 `STACK_RECOVER_CMD` 才装得上（[auto-mitigation.md](../reference/auto-mitigation.md) §4）：
+
+```bash
+make recover-uninstall STACK=<old-id>
+make recover-install   STACK=<new-id>
+```
 
 缓冲入口 `:8001`（[gotchas.md](../reference/gotchas.md) #11）的上游端口与 head 取自注册表，换栈后要对一下：
 

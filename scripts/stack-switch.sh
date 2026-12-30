@@ -65,6 +65,8 @@ cat <<EOF
   make memwatch-install   STACK=$TO     # 新栈的装到它的 head 上;读回横幅,自检停不掉就 exit 3
                                  # (不自动做:有的栈余量低于默认阈值,一装就会停栈 ——
                                  #  install 会因"已 ≤ crit"拒装,要人决定阈值或 FORCE=1)
+  make recover-uninstall STACK=$FROM    # 旧栈的自动恢复下线(已被 make stop 挂起,忘了卸也不会撞车)
+  make recover-install   STACK=$TO      # 新栈的装上;stack.env 要写了 STACK_RECOVER_CMD
   make stack-check               # 文档表格与注册表一致
   ./scripts/qwen-model-switch.sh status   # 客户端三文件一致
 

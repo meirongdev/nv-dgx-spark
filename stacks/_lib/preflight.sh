@@ -18,11 +18,14 @@
 #    不是为了好看 —— 旧版每栈一条 ssh,走 DERP 中继时 preflight 本身要跑十几秒。
 # ============================================================
 
-# 返回:每行 "<host> <container-name>"
+# 返回:每行 "<host> <container-name>";开着自动恢复又没挂起的栈,另有一行 "<host> recover:<id>"。
+# 后者现在可能没有容器在跑(刚崩),但一分钟内会自己拉起来 —— 与在跑同样危险。
 _probe_docker(){
   local h
   for h in "$@"; do
-    sshx "$h" "docker ps --format '{{.Names}}'" 2>/dev/null | sed "s|^|$h |"
+    sshx "$h" "docker ps --format '{{.Names}}'; cd \$HOME/dgx-recover 2>/dev/null || exit 0; \
+      for i in *.good; do i=\${i%.good}; [ ! -e \$i.hold ] && systemctl is-active -q dgx-recover@\$i && echo recover:\$i; done; exit 0" \
+      2>/dev/null | sed "s|^|$h |"
   done
 }
 
@@ -61,6 +64,8 @@ preflight_exclusive(){
         for c in $conts; do
           echo "$docker_snap" | grep -qE "^$head +$c\$" && { hit="容器 $c 在跑"; break; }
         done
+        [ -z "$hit" ] && echo "$docker_snap" | grep -qE "^$head +recover:$id\$" \
+          && hit="开着自动恢复,随时会自己拉起来"
         ;;
     esac
     if [ -n "$hit" ]; then

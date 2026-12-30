@@ -23,4 +23,4 @@
 ## 3. 删除栈与验收
 
 - 删栈：`rm -rf stacks/<id>` → 全仓 grep `<id>` 与其 runtime→ 跑 `make stack-table` 更新生成表格。
-- 改完必跑：`make check`（含 `stack-check` / `docs-check` / `preflight-test` / `memwatch-test`）；动了 `stack.env` 且看门狗在跑时重跑 `make memwatch-install`。
+- 改完必跑：`make check`（含 `stack-check` / `docs-check` / `preflight-test` / `memwatch-test` / `recover-test`）；动了 `stack.env` 后重跑 `make memwatch-install` 和 `make recover-install`。

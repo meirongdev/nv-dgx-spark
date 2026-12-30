@@ -88,6 +88,10 @@ OOM 掉一台**没有 BMC** 的机器(gotcha #2)。`stack-check` 会核对
   (`make memwatch-install`)只从这里读 —— 它没有命令行可抄。
 - **preflight 拦得住它。** 填 `STACK_WEIGHTS` / `STACK_WEIGHTS_SHARDS` /
   `STACK_IMAGE`,通用 preflight 就会替你数分片、查镜像。
+- **崩了能自己回来(可选)。** 填 `STACK_RECOVER_CMD`(怎么成对拉起),再
+  `make recover-install`。⚠️ 它在没人看着时执行,绝不能触发镜像构建或下载
+  (`dsv411214` 用 `PREPARE=0`)。双节点栈还要有 `STACK_WORKER_CONTAINER` 和
+  `STACK_WORKER_IP`,否则看不见 rank1 —— `make recover-test` 会查。
 
 ### 2. (可选)放钩子
 

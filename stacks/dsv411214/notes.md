@@ -21,6 +21,7 @@
 
 - 上游 recipe 目录位于 S1 `/home/admin/dsv41-1214-recipe/`，本地偏离仅放在 `stacks/dsv411214/local.sh`（同步至 `scripts/local.sh`）。
 - 生命周期统一走 `make run/stop/restart/status/logs/test STACK=dsv411214`（省略 `STACK=` 即操作主力栈）。`launch.sh` 会提前注入 `PATH="$HOME/.local/bin:$PATH"` 与 `HF_HUB_OFFLINE=1`（上游 `config.sh` 会还原调用者已有 `PATH`，单靠 `local.sh` 改 `PATH` 不生效）。
+- **自动恢复**：S1 上的 `dgx-recover@dsv411214` 在容器崩溃或机器重启约 1 分钟后成对拉起，命令是 `PREPARE=0 bash /home/admin/dsv411214-launch.sh`（`PREPARE=0`：无人时绝不触发镜像构建）。停栈只用 `make stop`；看状态用 `make recover-status`，规则见 [auto-mitigation.md](../../docs/reference/auto-mitigation.md) §4。
 - **移核**：`start.sh` 完成后，`launch.sh` 把两台上除主线程和 RoCE 线程以外的引擎线程移到其余 Cortex-X925 大核（5–9、15–17）。启动日志末尾应有两行 `engine thread … keeps CPU 19; moved N threads`；
   没有就在 S1 上跑 `bash /home/admin/dsv411214-launch.sh unpin` 补做（不停服，随时可跑）。检查：`grep Cpus_allowed_list /proc/$(pgrep -x tensorfold-dsv4)/task/*/status` 里只应有一个线程是 `19`（S2 的进程名是 `tf-dsv41`）。
 - **`MAX_TOKENS` 只是默认值**：客户端自己写了 `max_tokens` 就按客户端的来。`LOOP_GUARD` 只在思考段没闭合时起作用，而且只触发一次，管不到答案段的循环。
@@ -41,6 +42,12 @@
 - `local.sh` 要手动同步：先备份 S1 上的 `scripts/local.sh`，再 `scp stacks/dsv411214/local.sh` 过去。`make run` 的 preflight 会比对两边的 sha256，不一致就拒绝启动。
 
 ## History
+
+### 2026-12-30 19:07 — S1 装自动恢复 `dgx-recover@dsv411214`（不停服）
+
+- **为什么不用上游的 `systemd/supervise.sh`**：它按「退出码非 0 就重启」判断，而引擎被正常停掉时也常以 70 退出，会撤销人的停机；它的 `ExecStop=./stop.sh` 还可能停掉 `make restart` 刚起的那一对。
+- **验证过**：在 S1、S2 上用几 MB 的假容器跑真脚本：杀掉任一 rank 后成对拉回、有人启停时不插手、`make stop` 后不拉、`dsv411214` 在跑时拒绝拉起别的栈、停掉看护服务不影响它拉起的进程。真实启动命令在 systemd 环境里用 `DRY_RUN=1` 演练返回 0。看护服务占 2 MB 内存、约 0.4% 的一个核。
+- **没验证**：生产栈的真崩溃和真重启（[ROADMAP](../../docs/ROADMAP.md) #13）。
 
 ### 2026-12-30 17:12 — 重建镜像：折叠历史循环、思考模式忽略 `temperature`、7 个上游 PR（`20b187c81cd9`）
 
