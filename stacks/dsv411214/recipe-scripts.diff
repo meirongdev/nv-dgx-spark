@@ -1,0 +1,798 @@
+diff --git a/scripts/config.sh b/scripts/config.sh
+index e657656..3463c19 100644
+--- a/scripts/config.sh
++++ b/scripts/config.sh
+@@ -106,6 +106,9 @@ REASONING_EFFORT="${REASONING_EFFORT:-high}"
+ THINKING_BUDGET_LOW="${THINKING_BUDGET_LOW:-0}"
+ THINKING_BUDGET_MEDIUM="${THINKING_BUDGET_MEDIUM:-0}"
+ LOOP_GUARD="${LOOP_GUARD:-0}"   # 1: tensorfold --loop-guard closes reasoning that repeats itself verbatim
++LOOP_GUARD_STOP="${LOOP_GUARD_STOP:-0}"   # 1: tensorfold --loop-guard-stop finishes where a loop fires instead of forcing </think> and answering (#330)
++FOLD_LOOPS="${FOLD_LOOPS:-0}"   # 1: earlier reasoning that ends in a verbatim loop enters the prompt with the passage once (0190)
++THINK_TEMP="${THINK_TEMP:-0}"   # 1: a thinking chat samples at the server's temperature and ignores its own, as DeepSeek's API does (0191)
+ # Optional default sampling flags forwarded to `tensorfold-dsv41 serve` (unset: engine defaults)
+ TEMPERATURE="${TEMPERATURE:-}"
+ TOP_P="${TOP_P:-}"
+@@ -136,15 +139,24 @@ SESSION_RESIDENT_GIB="${SESSION_RESIDENT_GIB:-${TF_DSV41_SESSION_RESIDENT_GIB:-}
+ SESSION_RAM_MIB="${SESSION_RAM_MIB:-256}"
+ # 0090: extra prompt snapshots at the system block and a rewind point (0 = off, 1 = on)
+ SESSION_MARKS="${SESSION_MARKS:-0}"
++# 0138: opt-in; a prompt that changed in the middle (edited or forked chat; shortened chats in RAM, NVMe only when the stored entry fits in the prompt's pages)
++# resumes at the page where it parts from a saved state, after 2,672 rows of encoder work; 0 (default) = read from an older state or from the start
++SESSION_REWIND="${SESSION_REWIND:-0}"
+ # NVMe session persistence tier (1: write/resume under /sessions on both Sparks; 0: RAM-only sessions, no disk writes)
+ SESSION_DISK="${SESSION_DISK:-1}"
+ SESSION_DISK_GIB="${SESSION_DISK_GIB:-64}"
++# 0152: free disk space (GiB) the session store leaves alone on each Spark (unset = engine's 8; 0 = no check)
++SESSION_DISK_FLOOR_GIB="${SESSION_DISK_FLOOR_GIB:-${TF_DSV41_SESSION_DISK_FLOOR_GIB:-}}"
++# 0157: 1 (engine default): evicted sessions are written to NVMe in the background with restore priority; 0: synchronous
++SESSION_ASYNC="${SESSION_ASYNC:-${TF_DSV41_SESSION_ASYNC:-}}"
+ PREFILL_PIECES="${PREFILL_PIECES:-1}"
+ PREFILL_DECODE_ROWS="${PREFILL_DECODE_ROWS:-512}"
+ # 0099: optional % of an eligible prefill round kept for the oldest admitted prompt (0 = off)
+ PREFILL_OLDEST_PCT="${PREFILL_OLDEST_PCT:-${TF_DSV41_PREFILL_OLDEST_PCT:-}}"
+ # 0119: optional share of the time prefill pieces get while other streams decode (above 0, at most 1; unset = the engine's 0.5)
+ PREFILL_SHARE="${PREFILL_SHARE:-${TF_DSV41_PREFILL_SHARE:-}}"
++# 0155: 0 = prompt pieces read while nobody decodes owe no debt to later joiners (1 = legacy debt)
++PREFILL_OWE_ALONE="${PREFILL_OWE_ALONE:-${TF_DSV41_PREFILL_OWE_ALONE:-0}}"
+ SSE_PACE="${SSE_PACE:-1}"
+ ENGRAM_GATE="${ENGRAM_GATE:-1}"
+ ENGRAM_WARM="${ENGRAM_WARM:-1}"
+@@ -166,6 +178,7 @@ L2PF_F2="${L2PF_F2:-1}"
+ ATTN_SPLIT_P2="${ATTN_SPLIT_P2:-1}"
+ DENSE_GB10="${DENSE_GB10:-1}"
+ MHC_SITE_ROWS="${MHC_SITE_ROWS:-512}"
++PF_MHC_STORES="${PF_MHC_STORES:-0}"
+ DSPARK_WIDTH="${DSPARK_WIDTH:-5}"
+ DSPARK_NARROW="${DSPARK_NARROW:-3}"
+ MARKOV_FULL="${MARKOV_FULL:-2}"
+@@ -173,7 +186,9 @@ DRAFT_ALPHA="${DRAFT_ALPHA:-}"
+ DRAFT_BETA="${DRAFT_BETA:-}"
+ DRAFT_TOPP="${DRAFT_TOPP:-}"
+ PF_DENSE_FP8="${PF_DENSE_FP8:-1}"
++PF_W2_COMBINE="${PF_W2_COMBINE:-0}"
+ PF_MOE_FP8="${PF_MOE_FP8:-0}"
++HEAD_SCREEN="${HEAD_SCREEN:-${TF_DSV41_HEAD_SCREEN:-}}"
+ PF_MOE_BF16_Y="${PF_MOE_BF16_Y:-0}"
+ PF_ROUTER_TC="${PF_ROUTER_TC:-0}"
+ PF_WS_KEEP="${PF_WS_KEEP:-0}"
+@@ -262,6 +277,9 @@ ENGINE_NCCL_TRIM="${ENGINE_NCCL_TRIM:-1}"
+ ARENA="${ARENA:-${TF_DSV41_ARENA:-pack}}"
+ EX_STACKS="${EX_STACKS:-${TF_DSV41_EX_STACKS:-1}}"
+ STREAM_LAZY="${STREAM_LAZY:-${TF_DSV41_STREAM_LAZY:-1}}"
++# STREAM_SEARCH=1: opt-in; long prompts use tools/stream_search/stream_search.cu for the context search instead of the compiled Triton kernel
++# (same keys and scores in every list). prepare.sh compares both on this GPU first; 0 (default) keeps the Triton kernel. Changing it needs prepare.sh.
++STREAM_SEARCH="${STREAM_SEARCH:-0}"
+ VISION_EMBED_CACHE_MIB="${VISION_EMBED_CACHE_MIB:-0}"
+ VISION_ADAPTIVE_TOKENS="${VISION_ADAPTIVE_TOKENS:-0}"
+ _VISION_IDLE_UNLOAD_EXPLICIT=0
+@@ -456,6 +474,7 @@ dsv41_engine_env() {
+     "TF_DSV41_SESSION_SLOTS=$SESSION_SLOTS"
+     "TF_DSV41_SESSION_RAM_MIB=$SESSION_RAM_MIB"
+     "TF_DSV41_SESSION_MARKS=$SESSION_MARKS"
++    "TF_DSV41_SESSION_REWIND=$SESSION_REWIND"
+     "TF_DSV41_PREFILL_PIECES=$PREFILL_PIECES"
+     "TF_DSV41_PREFILL_DECODE_ROWS=$PREFILL_DECODE_ROWS"
+     "TF_SSE_PACE=$SSE_PACE"
+@@ -516,6 +535,7 @@ dsv41_engine_env() {
+   [[ -z "${SERVE_DIP_GIB:-${TF_DSV41_SERVE_DIP_GIB:-}}" ]] || _out+=("TF_DSV41_SERVE_DIP_GIB=${SERVE_DIP_GIB:-$TF_DSV41_SERVE_DIP_GIB}")
+   [[ -z "$PREFILL_OLDEST_PCT" ]] || _out+=("TF_DSV41_PREFILL_OLDEST_PCT=$PREFILL_OLDEST_PCT")
+   [[ -z "$PREFILL_SHARE" ]] || _out+=("TF_DSV41_PREFILL_SHARE=$PREFILL_SHARE")
++  [[ -z "$PREFILL_OWE_ALONE" ]] || _out+=("TF_DSV41_PREFILL_OWE_ALONE=$PREFILL_OWE_ALONE")
+   [[ -z "$POST_BOOT_GIB" ]] || _out+=("TF_DSV41_POST_BOOT_GIB=$POST_BOOT_GIB")
+   [[ -z "$SESSION_RESIDENT_GIB" ]] || _out+=("TF_DSV41_SESSION_RESIDENT_GIB=$SESSION_RESIDENT_GIB")
+   if [[ "$SESSION_DISK" == 1 ]]; then
+@@ -524,6 +544,8 @@ dsv41_engine_env() {
+       "TF_DSV41_SESSION_DISK_GIB=$SESSION_DISK_GIB"
+       "TF_DSV41_SESSION_DISK_MIN=1024"
+     )
++    [[ -z "$SESSION_DISK_FLOOR_GIB" ]] || _out+=("TF_DSV41_SESSION_DISK_FLOOR_GIB=$SESSION_DISK_FLOOR_GIB")
++    [[ -z "$SESSION_ASYNC" ]] || _out+=("TF_DSV41_SESSION_ASYNC=$SESSION_ASYNC")
+   fi
+   [[ -z "$PF_WS_FLOOR_GIB" ]] || _out+=("TF_DSV41_PF_WS_FLOOR_GIB=$PF_WS_FLOOR_GIB")
+   [[ -z "$GRAPH_FLOOR_GIB" ]] || _out+=("TF_DSV41_GRAPH_FLOOR_GIB=$GRAPH_FLOOR_GIB")
+@@ -559,6 +581,9 @@ dsv41_engine_env() {
+   [[ "$PF_WS_KEEP" != "1" ]] || _out+=("TF_DSV41_PF_WS_KEEP=1")
+   [[ "$GM_GU2" != "1" ]] || _out+=("TF_DSV41_GM_GU2=1")
+   [[ -z "$ROUND_GRAPH_HEAD" ]] || _out+=("TF_DSV41_ROUND_GRAPH_HEAD=$ROUND_GRAPH_HEAD")
++  [[ -z "${GAP:-${TF_DSV41_GAP:-}}" ]] || _out+=("TF_DSV41_GAP=${GAP:-$TF_DSV41_GAP}")
++  [[ "$FOLD_LOOPS" != 1 ]] || _out+=("TF_DSV41_FOLD_LOOPS=1")
++  [[ "$THINK_TEMP" != 1 ]] || _out+=("TF_DSV41_THINK_TEMP=1")
+   [[ -z "$DEPTH_JOINT" ]] || _out+=("TF_DSV41_DEPTH_JOINT=$DEPTH_JOINT")
+   [[ -z "$DEPTH_HOST_MS" ]] || _out+=("TF_DSV41_DEPTH_HOST_MS=$DEPTH_HOST_MS")
+   [[ -z "$DEPTH_FAIR" ]] || _out+=("TF_DSV41_DEPTH_FAIR=$DEPTH_FAIR")
+@@ -580,11 +605,15 @@ dsv41_engine_env() {
+   [[ -z "$L2PF_O_NO_IX" ]] || _out+=("TF_DSV41_L2PF_O_NO_IX=$L2PF_O_NO_IX")
+   [[ -z "$L2PF_F2" ]] || _out+=("TF_DSV41_L2PF_F2=$L2PF_F2")
+   [[ -z "$L2PF_O_MB" ]] || _out+=("TF_DSV41_L2PF_O_MB=$L2PF_O_MB")
++  [[ -z "${L2PF_O_LATE:-${TF_DSV41_L2PF_O_LATE:-}}" ]] || _out+=("TF_DSV41_L2PF_O_LATE=${L2PF_O_LATE:-$TF_DSV41_L2PF_O_LATE}")
++  [[ -z "${REINDEX_FIRST:-${TF_DSV41_REINDEX_FIRST:-}}" ]] || _out+=("TF_DSV41_REINDEX_FIRST=${REINDEX_FIRST:-$TF_DSV41_REINDEX_FIRST}")
+   [[ -z "$L2PF_F_MB" ]] || _out+=("TF_DSV41_L2PF_F_MB=$L2PF_F_MB")
+   [[ -z "$L2PF_X_MB" ]] || _out+=("TF_DSV41_L2PF_X_MB=$L2PF_X_MB")
+   [[ -z "$L2PF_HEAD_MB" ]] || _out+=("TF_DSV41_L2PF_HEAD_MB=$L2PF_HEAD_MB")
+   [[ -z "$L2PF_DELAY_US" ]] || _out+=("TF_DSV41_L2PF_DELAY_US=$L2PF_DELAY_US")
+   [[ -z "$L2PF_ENGRAM_LATE" ]] || _out+=("TF_DSV41_L2PF_ENGRAM_LATE=$L2PF_ENGRAM_LATE")
++  [[ -z "${BUS_PIECES:-${TF_DSV41_BUS_PIECES:-}}" ]] || _out+=("TF_DSV41_BUS_PIECES=${BUS_PIECES:-$TF_DSV41_BUS_PIECES}")
++  [[ -z "${BUS_LEAD_US:-${TF_DSV41_BUS_LEAD_US:-}}" ]] || _out+=("TF_DSV41_BUS_LEAD_US=${BUS_LEAD_US:-$TF_DSV41_BUS_LEAD_US}")
+   [[ -z "$ENGRAM_WKV_SHARD" ]] || _out+=("TF_DSV41_ENGRAM_WKV_SHARD=$ENGRAM_WKV_SHARD")
+   [[ -z "${PF_TBO:-}" ]] || _out+=("TF_DSV41_PF_TBO=$PF_TBO")
+   [[ -z "$ATTN_SPLIT_P2" ]] || _out+=("TF_DSV41_ATTN_SPLIT_P2=$ATTN_SPLIT_P2")
+@@ -592,16 +621,27 @@ dsv41_engine_env() {
+   [[ -z "${DENSE_GB10_MTP:-}" ]] || _out+=("TF_DSV41_DENSE_GB10_MTP=$DENSE_GB10_MTP")
+   [[ -z "${DENSE_PDL:-}" ]] || _out+=("TF_DSV41_DENSE_PDL=$DENSE_PDL")
+   [[ -z "$MHC_SITE_ROWS" ]] || _out+=("TF_DSV41_MHC_SITE_ROWS=$MHC_SITE_ROWS")
++  [[ "$PF_MHC_STORES" != "1" ]] || _out+=("TF_DSV41_PF_MHC_STORES=1")
+   [[ -z "$DSPARK_WIDTH" ]] || _out+=("TF_DSV41_DSPARK_WIDTH=$DSPARK_WIDTH")
+   [[ -z "${DSPARK_NARROW:-}" ]] || _out+=("TF_DSV41_DSPARK_NARROW=$DSPARK_NARROW")
+   [[ -z "$DRAFT_ALPHA" ]] || _out+=("TF_DSV41_DRAFT_ALPHA=$DRAFT_ALPHA")
+   [[ -z "$DRAFT_BETA" ]] || _out+=("TF_DSV41_DRAFT_BETA=$DRAFT_BETA")
+   [[ -z "$DRAFT_TOPP" ]] || _out+=("TF_DSV41_DRAFT_TOPP=$DRAFT_TOPP")
++  [[ -z "${DRAFT_TOPK:-${TF_DSV41_DRAFT_TOPK:-}}" ]] || _out+=("TF_DSV41_DRAFT_TOPK=${DRAFT_TOPK:-$TF_DSV41_DRAFT_TOPK}")
+   [[ -z "$PF_DENSE_FP8" ]] || _out+=("TF_DSV41_PF_DENSE_FP8=$PF_DENSE_FP8")
++  [[ "$PF_W2_COMBINE" != "1" ]] || _out+=("TF_DSV41_PF_W2_COMBINE=1")
+   [[ -z "$PF_MOE_FP8" ]] || _out+=("TF_DSV41_PF_MOE_FP8=$PF_MOE_FP8")
++  [[ -z "${HEAD_SCREEN:-}" ]] || _out+=("TF_DSV41_HEAD_SCREEN=$HEAD_SCREEN")
+   [[ "$PF_MOE_BF16_Y" != "1" ]] || _out+=("TF_DSV41_PF_MOE_BF16_Y=1")
+   [[ "$PF_ROUTER_TC" != "1" ]] || _out+=("TF_DSV41_PF_ROUTER_TC=1")
++  [[ -z "${PF_ROUTER_SPLIT:-${TF_DSV41_PF_ROUTER_SPLIT:-}}" ]] || _out+=("TF_DSV41_PF_ROUTER_SPLIT=${PF_ROUTER_SPLIT:-$TF_DSV41_PF_ROUTER_SPLIT}")
++  [[ -z "${PF_SEARCH_SPLIT:-${TF_DSV41_PF_SEARCH_SPLIT:-}}" ]] || _out+=("TF_DSV41_PF_SEARCH_SPLIT=${PF_SEARCH_SPLIT:-$TF_DSV41_PF_SEARCH_SPLIT}")
+   [[ -z "${ENGRAM_WKV_FP8:-${TF_DSV41_ENGRAM_WKV_FP8:-}}" ]] || _out+=("TF_DSV41_ENGRAM_WKV_FP8=${ENGRAM_WKV_FP8:-$TF_DSV41_ENGRAM_WKV_FP8}")
++  [[ -z "${ENGRAM_X8:-${TF_DSV41_ENGRAM_X8:-}}" ]] || _out+=("TF_DSV41_ENGRAM_X8=${ENGRAM_X8:-$TF_DSV41_ENGRAM_X8}")
++  [[ -z "${PREFETCH_LATE:-${TF_DSV41_PREFETCH_LATE:-}}" ]] || _out+=("TF_DSV41_PREFETCH_LATE=${PREFETCH_LATE:-$TF_DSV41_PREFETCH_LATE}")
++  [[ -z "${GM_AHEAD:-${TF_DSV41_GM_AHEAD:-}}" ]] || _out+=("TF_DSV41_GM_AHEAD=${GM_AHEAD:-$TF_DSV41_GM_AHEAD}")
++  [[ -z "${PREPARED_READERS:-${TF_DSV41_PREPARED_READERS:-}}" ]] || _out+=("TF_DSV41_PREPARED_READERS=${PREPARED_READERS:-$TF_DSV41_PREPARED_READERS}")
++  [[ -z "${ADMIT_READERS:-${TF_DSV41_ADMIT_READERS:-}}" ]] || _out+=("TF_DSV41_ADMIT_READERS=${ADMIT_READERS:-$TF_DSV41_ADMIT_READERS}")
+   [[ -z "${CUDA_FUSE_DEC:-${TF_DSV41_CUDA_FUSE_DEC:-}}" ]] || _out+=("TF_DSV41_CUDA_FUSE_DEC=${CUDA_FUSE_DEC:-$TF_DSV41_CUDA_FUSE_DEC}")
+   [[ -z "${DEPTH:-}" ]] || _out+=("TF_DSV41_DEPTH=$DEPTH")
+   [[ -z "${DRAFT_DEPTH:-}" ]] || _out+=("TF_DSV41_DRAFT_DEPTH=$DRAFT_DEPTH")
+@@ -674,8 +714,33 @@ hub_dir()         { echo "$HF_CACHE/hub/models--${1//\//--}"; }
+ engram_cache_dir() { hub_dir "$ENGRAM_ID"; }
+ engram_rev()      { local rev=$ENGRAM_REVISION; [[ -n "$rev" ]] || rev=$(cat "$(engram_cache_dir)/refs/main" 2>/dev/null); echo "$rev"; }
+ 
++check_sampling_knobs() {
++  [[ "${DRAFT_TOPK:-${TF_DSV41_DRAFT_TOPK:-0}}" =~ ^[01]$ ]] || die "DRAFT_TOPK must be 0 or 1, not ${DRAFT_TOPK:-$TF_DSV41_DRAFT_TOPK}"
++}
++
++check_search_knobs() {
++  [[ "${L2PF_O_LATE:-${TF_DSV41_L2PF_O_LATE:-0}}" =~ ^(0|1|off|full|reindex|all|beside)$ ]] || \
++    die "L2PF_O_LATE must be 0, 1, off, full, reindex, all or beside, not ${L2PF_O_LATE:-$TF_DSV41_L2PF_O_LATE}"
++  [[ "${REINDEX_FIRST:-${TF_DSV41_REINDEX_FIRST:-0}}" =~ ^(0|1|off|side|main)$ ]] || \
++    die "REINDEX_FIRST must be 0, 1, off, side or main, not ${REINDEX_FIRST:-$TF_DSV41_REINDEX_FIRST}"
++}
++
++check_bus_knobs() {
++  local pieces="${BUS_PIECES:-${TF_DSV41_BUS_PIECES:-0}}" lead="${BUS_LEAD_US:-${TF_DSV41_BUS_LEAD_US:-12}}"
++  [[ "$pieces" =~ ^(0|[1-9][0-9]?)$ ]] && (( pieces <= 64 )) || die "BUS_PIECES must be an integer from 0 to 64, not $pieces"
++  [[ "$lead" =~ ^(0|[1-9][0-9]?)$ ]] && (( lead <= 63 )) || die "BUS_LEAD_US must be an integer from 0 to 63, not $lead"
++}
++
++check_prompt_split_knobs() {
++  [[ "${PF_ROUTER_SPLIT:-${TF_DSV41_PF_ROUTER_SPLIT:-0}}" =~ ^[01]$ ]] || die "PF_ROUTER_SPLIT must be 0 or 1, not ${PF_ROUTER_SPLIT:-$TF_DSV41_PF_ROUTER_SPLIT}"
++  [[ "${PF_SEARCH_SPLIT:-${TF_DSV41_PF_SEARCH_SPLIT:-0}}" =~ ^(0|off|1|stream|all)$ ]] || die "PF_SEARCH_SPLIT must be 0, stream or all, not ${PF_SEARCH_SPLIT:-$TF_DSV41_PF_SEARCH_SPLIT}"
++  [[ "${PF_ROUTER_SPLIT:-${TF_DSV41_PF_ROUTER_SPLIT:-0}}" != 1 || "$PF_ROUTER_TC" != 1 ]] || die "PF_ROUTER_SPLIT=1 does not work with PF_ROUTER_TC=1: set one of them"
++}
++
+ check_prepared_knobs() {
+   [[ "$PREPARED_ONLY" =~ ^[01]$ ]] || die "PREPARED_ONLY must be 0 or 1, not $PREPARED_ONLY"
++  [[ "$STREAM_SEARCH" =~ ^[01]$ ]] || die "STREAM_SEARCH must be 0 or 1, not $STREAM_SEARCH"
++  [[ "$STREAM_SEARCH" != 1 || "$STREAM_RB" == 2 ]] || die "STREAM_SEARCH=1 requires STREAM_RB=2"
+   [[ -z "$PREPARED_KEY" || "$PREPARED_KEY" =~ ^[0-9a-fA-F]{64}$ ]] || \
+     die "PREPARED_KEY must be a 64-character hex digest, not $PREPARED_KEY"
+ }
+@@ -691,6 +756,7 @@ model_fingerprint() {
+ }
+ 
+ PREPARED_MARKER="$STATE_DIR/prepared"
++STREAM_SEARCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tools/stream_search"
+ prepared_state() {
+   # A later substitution in the array would mask a failed checkpoint read.
+   local fingerprint
+@@ -710,6 +776,8 @@ prepared_state() {
+      "parallel=$PARALLEL"
+      "drafts=$DRAFTS"
+      "w=$(worker_host 1)")
++  # The kernel source is part of the assets: a new version has to be compared and swapped in again.
++  [[ "$STREAM_SEARCH" != 1 ]] || f+=("stream_search=$(sha256sum "$STREAM_SEARCH_DIR/stream_search.cu" 2>/dev/null | cut -c1-12)")
+   # Segment size changes AOT ring variants. Keep the stock marker byte-for-byte.
+   if [[ "$PF_4K" == 1 ]]; then
+     f+=("prefill_rows=4096")
+diff --git a/scripts/generate_assets.sh b/scripts/generate_assets.sh
+index 028083f..e28da67 100644
+--- a/scripts/generate_assets.sh
++++ b/scripts/generate_assets.sh
+@@ -6,6 +6,7 @@
+ set -euo pipefail
+ cd "$(dirname "$(readlink -f "$0")")/.."
+ source ./scripts/config.sh
++check_prepared_knobs
+ check_prefill_rows
+ 
+ mkdir -p "$ASSETS_DIR/aot" "$STATE_DIR"
+@@ -79,6 +80,14 @@ dsv41_engine_env AOT_ENV
+ ENV_FLAGS=()
+ for kv in "${AOT_ENV[@]}"; do ENV_FLAGS+=(-e "$kv"); done
+ 
++# The needs follow from the engine source, its environment and sigs.json alone. With the stamp of the same three, the lists
++# in ASSETS_DIR are current and the enumeration (about ten minutes with the server down) is skipped.
++NEEDS_STAMP=$({ image_hash; printf '%s\n' "${AOT_ENV[@]}"; sha256sum < "$ASSETS_DIR/sigs.json"; } | sha256sum | cut -d' ' -f1)
++if [[ -s "$ASSETS_DIR/needs-r0.json" && -s "$ASSETS_DIR/needs-r1.json" && \
++      "$(cat "$ASSETS_DIR/needs.stamp" 2>/dev/null)" == "$NEEDS_STAMP" ]]; then
++  log "Triton AOT needs are current for this engine source and environment (stamp ${NEEDS_STAMP:0:12})"
++else
++rm -f "$ASSETS_DIR/needs.stamp"
+ # Both ranks at once: each enumeration is about one CPU core for several minutes and under 100 MB of memory.
+ NEEDS_PIDS=()
+ trap 'kill "${NEEDS_PIDS[@]}" 2>/dev/null || true' EXIT
+@@ -92,6 +101,8 @@ for r in 0 1; do
+ done
+ for r in 0 1; do wait "${NEEDS_PIDS[$r]}" || die "Enumerating the AOT needs of rank $r failed"; done
+ NEEDS_PIDS=()
++printf '%s\n' "$NEEDS_STAMP" > "$ASSETS_DIR/needs.stamp"
++fi
+ 
+ for r in 0 1; do
+   log "Compiling missing sm_121 Triton AOT cubins for rank $r"
+@@ -107,6 +118,18 @@ for r in 0 1; do
+       --out /assets/aot
+ done
+ 
++# 6. Context search of long prompts: our CUDA source instead of the Triton kernel, only if both give identical lists on this GPU
++stream_search() {
++  docker run --rm --network none --gpus all --user "$(id -u):$(id -g)" -e HOME=/tmp \
++    -v "$ASSETS_DIR:/assets" -v "$STREAM_SEARCH_DIR:/src:ro" --entrypoint python3 "$IMAGE" /src/swap.py "$1" /assets
++}
++if [[ "$STREAM_SEARCH" == 1 ]]; then
++  log "Comparing the faster context search with the Triton kernel on this GPU (STREAM_SEARCH=1)"
++  stream_search on || die "stream search verification or installation failed. Run prepare with STREAM_SEARCH=0 to restore Triton."
++elif [[ -e "$ASSETS_DIR/stream-search.json" ]]; then
++  stream_search off || die "could not put the Triton context search back"
++fi
++
+ [[ -s "$ASSETS_DIR/engram-token-map.bin" && -s "$ASSETS_DIR/rope.bin" && -s "$ASSETS_DIR/aot/aot.json" ]] || \
+   die "Asset generation incomplete in $ASSETS_DIR"
+ log "Assets ready in $ASSETS_DIR ($(du -sh "$ASSETS_DIR" | cut -f1))"
+diff --git a/scripts/local.sh.example b/scripts/local.sh.example
+index 9f1a003..aa2e87d 100644
+--- a/scripts/local.sh.example
++++ b/scripts/local.sh.example
+@@ -25,6 +25,7 @@ WORKER=user@192.0.2.2          # SSH target of the second Spark (key-based: ssh-
+ # ROCE_EXT_VERBS=1               # 0111 RoCE thread-domain extended verbs (0 restores legacy locked verbs)
+ # ROCE_INLINE=924                # 0111 negotiated RC inline write limit in bytes
+ # L2PF_SKIP_IX=1                 # 0112 omit unused ix_wq_b from site .x L2PF when short-context indexer skip is active
++# PF_MHC_STORES=1                # 0175 opt-in (default 0): 16-byte stores for the prefill mHC partial sums
+ # FLOOR_GIB=3.5
+ # FLOOR_HARD_GIB=2.0
+ # SERVE_DIP_GIB=2.0
+@@ -33,6 +34,7 @@ WORKER=user@192.0.2.2          # SSH target of the second Spark (key-based: ssh-
+ # GRAPHS_MAX=24                  # max row/decode graph keys per cache (24 keys = up to 48 split graphs; 0 disables)
+ # PROGRAMS_MAX=64                # max host programs per cache (0 keeps every program)
+ # DRAFT_GRAPHS_MAX=              # optional cap on DSpark draft graphs (unset: engine default 64; 0 disables)
++# GAP=1                          # 0178 host work between two decode rounds runs beside the GPU (unset: off; same replies)
+ # POST_BOOT_GIB=1.5              # startup check also reserves memory that grows once after startup (unset: 0)
+ # MEMGUARD_GIB=2.0
+ # Engine memory reclaim defaults (all 1/pack by default; set 0 to opt out):
+@@ -47,6 +49,7 @@ WORKER=user@192.0.2.2          # SSH target of the second Spark (key-based: ssh-
+ # Changing this can require new Triton kernels. Let ./start.sh restart prepare
+ # and sync them on both nodes. Do not skip preparation with PREPARE=0.
+ # PREFILL_ROWS=1024
++# PF_W2_COMBINE=1                # 0174 opt-in (default 0): one prefill kernel for the shared expert's last projection and the expert sum
+ 
+ # Prefix KV cache / sessions across all live slots (default: on when SESSIONS=1).
+ # SESSIONS=1
+@@ -79,3 +82,11 @@ WORKER=user@192.0.2.2          # SSH target of the second Spark (key-based: ssh-
+ # Optional: Hugging Face cache / token (used by prepare.sh to download 1214 Engram shards 47 & 48).
+ # HF_CACHE=$HOME/.cache/huggingface
+ # HF_TOKEN=hf_...
++# DRAFT_TOPK=1                   # 0182 requests with top_k 1 to 64 draft from the best top_k scores alone (unset: off; same replies)
++# L2PF_O_LATE=1                  # 0184 in layers that search the context, fetch the output projections behind the search's scores (unset: off; same replies)
++# REINDEX_FIRST=1                # 0184 compute the query of layers that search older keys in front of wq_b (unset: off; same replies)
++# BUS_PIECES=4 BUS_LEAD_US=18   # 0185 L2 prefetches that leave the memory bus free for the work beside them (unset: off; same replies)
++# PF_SEARCH_SPLIT=all            # 0183 each Spark searches the context for half of a prompt's rows (unset: off; same replies)
++# PF_ROUTER_SPLIT=1              # 0183 each Spark routes half of a prompt's rows to their experts (unset: off; same replies)
++# FOLD_LOOPS=1                   # 0190 earlier reasoning that ends in a verbatim loop enters the prompt with the passage once (unset: off)
++# THINK_TEMP=1                   # 0191 a thinking chat ignores the request's temperature, as DeepSeek's API does (unset: off)
+diff --git a/scripts/test_scripts.py b/scripts/test_scripts.py
+index 7fd241f..4dc8f2b 100644
+--- a/scripts/test_scripts.py
++++ b/scripts/test_scripts.py
+@@ -745,6 +745,171 @@ class PreparedState(ScriptTest):
+ 
+ 
+ 
++class GapHostWork(StartRestart):
++    """GAP forwards TF_DSV41_GAP to both containers when set; unset sends nothing."""
++
++    def test_unset_set_and_both_containers(self):
++        for extra, want in [
++            ({}, []),
++            ({"GAP": ""}, []),
++            ({"GAP": "collect,head"}, ["TF_DSV41_GAP=collect,head"]),
++            ({"TF_DSV41_GAP": "collect,head"}, ["TF_DSV41_GAP=collect,head"]),
++            ({"TF_DSV41_GAP": "collect,head", "GAP": "0"}, ["TF_DSV41_GAP=0"]),
++        ]:
++            with self.subTest(extra=extra):
++                code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                self.assertEqual(code, 0, out)
++                self.assertEqual([x for x in out.splitlines() if x.startswith("TF_DSV41_GAP=")], want)
++        code, out = self.run_script(["start.sh"], {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0", "GAP": "collect,head"})
++        self.assertEqual(code, 0, out)
++        self.assertEqual(out.count("TF_DSV41_GAP="), 2, out)
++
++
++class ServerPromptKnobs(StartRestart):
++    """FOLD_LOOPS and THINK_TEMP reach both containers only when they are 1; another value stops the start."""
++
++    def test_off_on_wrong_and_both_containers(self):
++        run = {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0"}
++        for name in ("FOLD_LOOPS", "THINK_TEMP"):
++            engine = f"TF_DSV41_{name}="
++            for extra, count in [({}, 0), ({name: ""}, 0), ({name: "0"}, 0), ({name: "1"}, 2)]:
++                with self.subTest(extra=extra):
++                    code, out = self.run_script(["start.sh"], {**run, **extra})
++                    self.assertEqual(code, 0, out)
++                    self.assertEqual(out.count(engine), count, out)
++            for bad in ("2", "on", "-1"):
++                with self.subTest(name=name, bad=bad):
++                    code, out = self.run_script(["start.sh"], {**run, name: bad})
++                    self.assertNotEqual(code, 0, out)
++                    self.assertIn(f"{name} must be 0 or 1", out)
++
++
++class SamplingKnobs(StartRestart):
++    """DRAFT_TOPK forwards TF_DSV41_DRAFT_TOPK to both containers when set; unset sends nothing; a wrong value stops the start."""
++
++    def test_unset_set_wrong_and_both_containers(self):
++        run = {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0"}
++        for name, on, bad_values, message in [
++            ("DRAFT_TOPK", "1", ("2", "-1", "on", "1 "), "DRAFT_TOPK must be 0 or 1"),
++        ]:
++            engine = f"TF_DSV41_{name}"
++            for extra, want in [
++                ({}, []),
++                ({name: ""}, []),
++                ({name: on}, [f"{engine}={on}"]),
++                ({engine: on}, [f"{engine}={on}"]),
++                ({engine: on, name: "0"}, [f"{engine}=0"]),
++            ]:
++                with self.subTest(extra=extra):
++                    code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                    self.assertEqual(code, 0, out)
++                    self.assertEqual([x for x in out.splitlines() if x.startswith(engine + "=")], want)
++            code, out = self.run_script(["start.sh"], {**run, name: on})
++            self.assertEqual(code, 0, out)
++            self.assertEqual(out.count(f"{engine}={on}"), 2, out)
++            for bad in bad_values:
++                with self.subTest(name=name, bad=bad):
++                    code, out = self.run_script(["start.sh"], {**run, name: bad})
++                    self.assertNotEqual(code, 0, out)
++                    self.assertIn(message, out)
++
++
++class SearchOrder(StartRestart):
++    """L2PF_O_LATE and REINDEX_FIRST forward their TF_DSV41_ settings to both containers when set; unset sends nothing; a wrong value stops the start."""
++
++    def test_unset_set_wrong_and_both_containers(self):
++        run = {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0"}
++        for name, words, bad_values in [
++            ("L2PF_O_LATE", ("1", "full", "reindex", "all", "beside", "off"), ("2", "on", "side", "1 ")),
++            ("REINDEX_FIRST", ("1", "side", "main", "off"), ("2", "on", "full", "-1")),
++        ]:
++            engine = f"TF_DSV41_{name}"
++            for extra, want in [
++                ({}, []),
++                ({name: ""}, []),
++                *[({name: word}, [f"{engine}={word}"]) for word in words],
++                ({engine: "1"}, [f"{engine}=1"]),
++                ({engine: "1", name: "0"}, [f"{engine}=0"]),
++            ]:
++                with self.subTest(extra=extra):
++                    code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                    self.assertEqual(code, 0, out)
++                    self.assertEqual([x for x in out.splitlines() if x.startswith(engine + "=")], want)
++            code, out = self.run_script(["start.sh"], {**run, name: "1"})
++            self.assertEqual(code, 0, out)
++            self.assertEqual(out.count(f"{engine}=1"), 2, out)
++            for bad in bad_values:
++                with self.subTest(name=name, bad=bad):
++                    code, out = self.run_script(["start.sh"], {**run, name: bad})
++                    self.assertNotEqual(code, 0, out)
++                    self.assertIn(f"{name} must be", out)
++
++
++class BusKnobs(StartRestart):
++    """BUS_PIECES and BUS_LEAD_US forward their TF_DSV41_ settings to both containers when set; unset sends nothing; a wrong value stops the start."""
++
++    def test_unset_set_wrong_and_both_containers(self):
++        run = {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0"}
++        for name, on, bad_values in [
++            ("BUS_PIECES", "4", ("65", "-1", "on", "4 ")),
++            ("BUS_LEAD_US", "18", ("64", "-1", "1.5")),
++        ]:
++            engine = f"TF_DSV41_{name}"
++            for extra, want in [
++                ({}, []),
++                ({name: ""}, []),
++                ({name: on}, [f"{engine}={on}"]),
++                ({engine: on}, [f"{engine}={on}"]),
++                ({engine: on, name: "0"}, [f"{engine}=0"]),
++            ]:
++                with self.subTest(extra=extra):
++                    code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                    self.assertEqual(code, 0, out)
++                    self.assertEqual([x for x in out.splitlines() if x.startswith(engine + "=")], want)
++            code, out = self.run_script(["start.sh"], {**run, name: on})
++            self.assertEqual(code, 0, out)
++            self.assertEqual(out.count(f"{engine}={on}"), 2, out)
++            for bad in bad_values:
++                with self.subTest(name=name, bad=bad):
++                    code, out = self.run_script(["start.sh"], {**run, name: bad})
++                    self.assertNotEqual(code, 0, out)
++                    self.assertIn(f"{name} must be", out)
++
++
++class PromptSplitKnobs(StartRestart):
++    """PF_SEARCH_SPLIT and PF_ROUTER_SPLIT forward their TF_DSV41_ settings to both containers when set; unset sends nothing; a wrong value stops the start."""
++
++    def test_unset_set_wrong_and_both_containers(self):
++        run = {"PREPARE": "0", "DRY_RUN": "1", "VISION": "0"}
++        for name, on, bad_values, message in [
++            ("PF_SEARCH_SPLIT", "all", ("2", "both", "Stream", "all "), "PF_SEARCH_SPLIT must be 0, stream or all"),
++            ("PF_ROUTER_SPLIT", "1", ("2", "-1", "on", "1 "), "PF_ROUTER_SPLIT must be 0 or 1"),
++        ]:
++            engine = f"TF_DSV41_{name}"
++            for extra, want in [
++                ({}, []),
++                ({name: ""}, []),
++                ({name: on}, [f"{engine}={on}"]),
++                ({engine: on}, [f"{engine}={on}"]),
++                ({engine: on, name: "0"}, [f"{engine}=0"]),
++            ]:
++                with self.subTest(extra=extra):
++                    code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                    self.assertEqual(code, 0, out)
++                    self.assertEqual([x for x in out.splitlines() if x.startswith(engine + "=")], want)
++            code, out = self.run_script(["start.sh"], {**run, name: on})
++            self.assertEqual(code, 0, out)
++            self.assertEqual(out.count(f"{engine}={on}"), 2, out)
++            for bad in bad_values:
++                with self.subTest(name=name, bad=bad):
++                    code, out = self.run_script(["start.sh"], {**run, name: bad})
++                    self.assertNotEqual(code, 0, out)
++                    self.assertIn(message, out)
++        code, out = self.run_script(["start.sh"], {**run, "PF_ROUTER_SPLIT": "1", "PF_ROUTER_TC": "1"})
++        self.assertNotEqual(code, 0, out)
++        self.assertIn("does not work with PF_ROUTER_TC=1", out)
++
++
+ class ResidentLimit(ScriptTest):
+     """SESSION_RESIDENT_GIB forwards when set and validates finite non-negative range before restart."""
+ 
+@@ -771,6 +936,22 @@ class ResidentLimit(ScriptTest):
+                 self.assertIn("SESSION_RESIDENT_GIB must be", out)
+ 
+ 
++class PrefillW2Combine(ScriptTest):
++    """PF_W2_COMBINE is off by default and forwards TF_DSV41_PF_W2_COMBINE only when it is 1."""
++
++    def test_only_one_is_forwarded(self):
++        for extra, want in [
++            ({}, []),
++            ({"PF_W2_COMBINE": ""}, []),
++            ({"PF_W2_COMBINE": "0"}, []),
++            ({"PF_W2_COMBINE": "1"}, ["TF_DSV41_PF_W2_COMBINE=1"]),
++        ]:
++            with self.subTest(extra=extra):
++                code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                self.assertEqual(code, 0, out)
++                self.assertEqual([x for x in out.splitlines() if x.startswith("TF_DSV41_PF_W2_COMBINE=")], want)
++
++
+ class LookupRows(ScriptTest):
+     """LOOKUP_MAX_ROWS forwards TF_DSV41_MAX_ROWS and validates 2..16 before restart."""
+ 
+@@ -794,6 +975,22 @@ class LookupRows(ScriptTest):
+                 self.assertIn("LOOKUP_MAX_ROWS must be an integer from 2 to 16", out)
+ 
+ 
++class PrefillMhcStores(ScriptTest):
++    """PF_MHC_STORES is off by default and forwards TF_DSV41_PF_MHC_STORES only when it is 1."""
++
++    def test_only_one_is_forwarded(self):
++        for extra, want in [
++            ({}, []),
++            ({"PF_MHC_STORES": ""}, []),
++            ({"PF_MHC_STORES": "0"}, []),
++            ({"PF_MHC_STORES": "1"}, ["TF_DSV41_PF_MHC_STORES=1"]),
++        ]:
++            with self.subTest(extra=extra):
++                code, out = self.bash('dsv41_engine_env E\nprintf "%s\\n" "${E[@]}"', extra)
++                self.assertEqual(code, 0, out)
++                self.assertEqual([x for x in out.splitlines() if x.startswith("TF_DSV41_PF_MHC_STORES=")], want)
++
++
+ class OldestPrefill(ScriptTest):
+     """PREFILL_OLDEST_PCT forwards TF_DSV41_PREFILL_OLDEST_PCT and validates 0..100."""
+ 
+@@ -878,6 +1075,35 @@ esac
+                 self.assertIn(f"needs of rank {bad} failed", out)
+                 self.assertFalse([x for x in self.order() if x.startswith("compile")])
+ 
++    def test_current_needs_are_not_enumerated_again(self):
++        write = f'    echo "{{}}" > "{self.assets}/needs-r$r.json"'
++        order = self.sim / "order"
++        def run(**extra):
++            order.unlink(missing_ok=True)
++            code, out = self.run_script(["scripts/generate_assets.sh"], {**self.assets_env, **extra})
++            return code, out, sum(x.startswith("start") for x in self.order()), [x for x in self.order() if x.startswith("compile")]
++        self.docker(write)
++        compiled = ["compile 0", "compile 1"]
++        for extra, enumerated in [({}, 2), ({}, 0), ({"L2PF_X_MB": "9"}, 2), ({"L2PF_X_MB": "9"}, 0)]:
++            with self.subTest(extra=extra, enumerated=enumerated):
++                code, out, starts, comp = run(**extra)
++                self.assertEqual((code, starts, comp), (0, enumerated, compiled), out)
++        with self.subTest("another engine source"):
++            (self.repo / "zig/patches-upstream/9999-more.patch").write_text("x")
++            self.assertEqual(run(L2PF_X_MB="9")[2], 2)
++        with self.subTest("other signatures"):
++            (self.assets / "sigs.json").write_text("y")
++            self.assertEqual(run(L2PF_X_MB="9")[2], 2)
++        with self.subTest("a failed enumeration leaves no stamp"):
++            self.docker("    exit 3")
++            self.assertNotEqual(run(L2PF_X_MB="8")[0], 0)
++            self.assertFalse((self.assets / "needs.stamp").exists())
++        with self.subTest("a missing list"):
++            self.docker(write)
++            self.assertEqual(run(L2PF_X_MB="8")[2], 2)
++            (self.assets / "needs-r1.json").unlink()
++            self.assertEqual(run(L2PF_X_MB="8")[2], 2)
++
+ class PrefillShare(ScriptTest):
+     """PREFILL_SHARE forwards TF_DSV41_PREFILL_SHARE and validates a share above 0 and at most 1."""
+ 
+diff --git a/scripts/test_stream_search.py b/scripts/test_stream_search.py
+new file mode 100644
+index 0000000..b0976b4
+--- /dev/null
++++ b/scripts/test_stream_search.py
+@@ -0,0 +1,197 @@
++"""tools/stream_search/swap.py without a GPU: which kernels it takes, and what it leaves behind in every case."""
++import importlib.util
++import json
++from pathlib import Path
++import shutil
++import tempfile
++import unittest
++
++ROOT = Path(__file__).resolve().parent.parent
++spec = importlib.util.spec_from_file_location("swap", ROOT / "tools" / "stream_search" / "swap.py")
++swap = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(swap)
++
++
++def kernel(key, one=False, **change):
++    params = [{"name": n, "type": t} for n, t in swap.PARAMS if not (one and n == "nsplit")]
++    consts = {**swap.CONSTS, **({"nsplit": {"int": 1}} if one else {})}
++    return {"hash": key, "name": swap.NAME, "fn": swap.NAME, "params": params, "consts": consts, **swap.SHAPE, **change}
++
++
++class StreamSearch(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.assets = Path(tmp.name)
++        self.cubins = self.assets / "aot" / "cubins"
++        self.cubins.mkdir(parents=True)
++        self.kernels = [kernel("many-a"), kernel("many-b"), kernel("one-a", one=True),
++                        kernel("rows-fixed", consts={**swap.CONSTS, "R": {"int": 1}}), kernel("other", name="_rms")]
++        (self.assets / "aot" / "aot.json").write_text(json.dumps({"kernels": self.kernels}))
++        self.fresh()
++        self.compared = []
++
++    def fresh(self):
++        for k in self.kernels:
++            (self.cubins / (k["hash"] + ".cubin")).write_text("triton " + k["hash"][:-2])
++
++    def files(self):
++        return {p.stem: p.read_text() for p in self.cubins.iterdir()}
++
++    def run_swap(self, mode, verdict=lambda name: True, source="new"):
++        def compile_cubins(folder):
++            out = {}
++            for name in ("many", "one"):
++                out[name] = str(Path(folder) / name)
++                Path(out[name]).write_text(source + " " + name)
++            return out
++
++        def compare(pairs):
++            self.compared.append({k[0]: Path(old).read_text() for k, (old, _) in pairs.items()})
++            return {k: verdict(k[0]) for k in pairs}
++        return swap.main(["swap.py", mode, str(self.assets)], compile_cubins, compare)
++
++    def test_only_the_two_known_shapes_are_replaced(self):
++        before = self.files()
++        self.assertEqual(self.run_swap("on"), 0)
++        after = self.files()
++        self.assertEqual({h for h in after if after[h] != before[h]}, {"many-a", "many-b", "one-a"})
++        self.assertEqual((after["many-a"], after["one-a"]), ("new many", "new one"))
++        for change in (dict(shared=8192), dict(num_warps=4), dict(pdl=True), dict(consts={**swap.CONSTS, "K": {"int": 256}}),
++                       dict(params=kernel("x")["params"][::-1])):
++            self.assertIsNone(swap.variant(kernel("x", **change)))
++
++    def test_off_restores_every_byte(self):
++        before = self.files()
++        self.run_swap("on")
++        self.assertEqual(self.run_swap("off"), 0)
++        self.assertEqual(self.files(), before)
++        self.assertFalse((self.assets / "stream-search.json").exists())
++
++    def test_a_single_different_list_keeps_triton(self):
++        before = self.files()
++        self.assertEqual(self.run_swap("on", lambda name: name == "one"), 1)
++        self.assertEqual(self.files(), before)
++
++    def test_no_eligible_shapes_never_passes(self):
++        (self.assets / "aot" / "aot.json").write_text(json.dumps({"kernels": []}))
++        self.assertEqual(self.run_swap("on"), 1)
++
++    def test_changed_backup_blocks_restore(self):
++        self.run_swap("on")
++        (self.assets / "triton-originals" / "one-a.cubin").write_bytes(b"bad")
++        with self.assertRaisesRegex(RuntimeError, "Invalid Triton backup"):
++            self.run_swap("off")
++
++    def test_mid_install_failure_is_reversible(self):
++        before = self.files()
++        real = swap.put
++
++        def partial(data, path):
++            if data == b"new one":
++                raise OSError("write interrupted")
++            real(data, path)
++
++        try:
++            swap.put = partial
++            with self.assertRaises(OSError):
++                self.run_swap("on")
++        finally:
++            swap.put = real
++        self.assertEqual(self.run_swap("off"), 0)
++        self.assertEqual(self.files(), before)
++
++    def test_a_second_run_does_nothing_and_a_new_source_compares_with_triton_again(self):
++        self.run_swap("on")
++        self.run_swap("on")
++        self.assertEqual(len(self.compared), 1)
++        state = self.assets / "stream-search.json"
++        state.write_text(json.dumps({**json.loads(state.read_text()), "source": "an older version"}))
++        self.run_swap("on", source="newer")
++        self.assertEqual(self.compared[1], {"many": "triton many", "one": "triton one"})
++        self.assertEqual(self.files()["many-a"], "newer many")
++        state.write_text(json.dumps({**json.loads(state.read_text()), "source": "an older version"}))
++        self.assertEqual(self.run_swap("on", lambda name: False), 1)
++        self.run_swap("off")
++        self.assertEqual(self.files()["many-a"], "triton many")
++
++    def test_kernels_compiled_again_by_triton_are_new_originals(self):
++        self.run_swap("on")
++        self.fresh()
++        self.run_swap("on")
++        self.assertEqual(len(self.compared), 2)
++        self.run_swap("off")
++        self.assertEqual(self.files()["many-a"], "triton many")
++
++    def test_check_changes_nothing(self):
++        before = self.files()
++        self.assertEqual(self.run_swap("check"), 0)
++        self.assertEqual(self.run_swap("check", lambda name: False), 1)
++        self.assertEqual(self.files(), before)
++
++    def test_a_failed_compile_leaves_the_triton_kernels(self):
++        before = self.files()
++
++        def broken(folder):
++            raise RuntimeError("nvcc")
++        with self.assertRaises(RuntimeError):
++            swap.main(["swap.py", "on", str(self.assets)], broken, None)
++        self.assertEqual(self.files(), before)
++        shutil.rmtree(self.assets / "aot")
++
++    def test_missing_backup_cannot_be_accepted_as_triton(self):
++        self.run_swap("on")
++        installed = self.files()
++        (self.assets / "triton-originals" / "one-a.cubin").unlink()
++        for mode in ("on", "check", "off"):
++            with self.assertRaisesRegex(RuntimeError, "Missing Triton backup"):
++                self.run_swap(mode)
++            self.assertEqual(self.files(), installed)
++
++    def test_incomplete_comparison_is_rejected(self):
++        before = self.files()
++        for mode in ("on", "check"):
++            self.assertEqual(swap.main(["swap.py", mode, str(self.assets)], lambda _: {"one": "", "many": ""},
++                                       lambda pairs: {next(iter(pairs)): True}), 1)
++        self.assertEqual(self.files(), before)
++        self.assertFalse((self.assets / "stream-search.json").exists())
++
++    def test_manifest_survives_changes_in_aot_coverage(self):
++        before = self.files()
++        self.run_swap("on")
++        (self.assets / "aot" / "aot.json").write_text(json.dumps({"kernels": self.kernels[:2]}))
++        self.assertEqual(self.run_swap("off"), 0)
++        self.assertEqual(self.files(), before)
++
++    def test_config_validates_stream_search(self):
++        import os
++        import subprocess
++
++        def run(val=None, rb="2"):
++            env = {k: v for k, v in os.environ.items() if k != "STREAM_SEARCH"}
++            env["STREAM_RB"] = rb
++            if val is not None:
++                env["STREAM_SEARCH"] = val
++            return subprocess.run(
++                ["bash", "-c", 'source ./scripts/config.sh && check_prepared_knobs && echo "$STREAM_SEARCH"'],
++                cwd=ROOT, env=env, text=True, capture_output=True,
++            )
++
++        r = run()
++        self.assertEqual(r.returncode, 0, r.stderr)
++        self.assertEqual(r.stdout.strip(), "0")
++        for ok in ("0", "1"):
++            r = run(ok)
++            self.assertEqual(r.returncode, 0, r.stderr)
++            self.assertEqual(r.stdout.strip(), ok)
++        self.assertEqual(run("0", "4").returncode, 0)
++        r = run("1", "4")
++        self.assertNotEqual(r.returncode, 0)
++        self.assertIn("STREAM_RB=2", r.stderr + r.stdout)
++        r = run("yes")
++        self.assertNotEqual(r.returncode, 0)
++        self.assertIn("STREAM_SEARCH", r.stderr + r.stdout)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/start.sh b/start.sh
+index 7fb1b5c..7d7f9f5 100644
+--- a/start.sh
++++ b/start.sh
+@@ -23,6 +23,10 @@ esac
+ DRY=0; [[ "${DRY_RUN:-0}" == 1 ]] && DRY=1
+ [[ "$VISION" =~ ^[01]$ ]] || die "VISION must be 0 or 1"
+ [[ "$SESSION_DISK" =~ ^[01]$ ]] || die "SESSION_DISK must be 0 or 1, not $SESSION_DISK"
++[[ -z "$SESSION_ASYNC" || "$SESSION_ASYNC" =~ ^[01]$ ]] || die "SESSION_ASYNC must be 0 or 1, not $SESSION_ASYNC"
++check_nonneg_finite_gib SESSION_DISK_FLOOR_GIB "$SESSION_DISK_FLOOR_GIB"
++[[ -z "$PREFILL_OWE_ALONE" || "$PREFILL_OWE_ALONE" =~ ^[01]$ ]] || die "PREFILL_OWE_ALONE must be 0 or 1, not $PREFILL_OWE_ALONE"
++[[ -z "${HEAD_SCREEN:-}" || "$HEAD_SCREEN" =~ ^(0|4|5)$ ]] || die "HEAD_SCREEN must be 0, 4, or 5, not $HEAD_SCREEN"
+ [[ "$ENGINE_MALLOC_TUNING" =~ ^[01]$ ]] || die "ENGINE_MALLOC_TUNING must be 0 or 1"
+ [[ "$ENGINE_NCCL_TRIM" =~ ^[01]$ ]] || die "ENGINE_NCCL_TRIM must be 0 or 1"
+ [[ "$VISION_CONTAINER" != "$CONTAINER_NAME" ]] || die "VISION_CONTAINER must differ from CONTAINER_NAME"
+@@ -320,12 +324,21 @@ done
+ [[ -z "$PREFILL_SHARE" || "$PREFILL_SHARE" =~ ^(0\.[0-9]*[1-9][0-9]*|1(\.0+)?)$ ]] || die "PREFILL_SHARE must be a decimal above 0 and at most 1 (for example 0.65), not $PREFILL_SHARE"
+ [[ -z "$LOOKUP_MAX_ROWS" || "$LOOKUP_MAX_ROWS" =~ ^([2-9]|1[0-6])$ ]] || die "LOOKUP_MAX_ROWS must be an integer from 2 to 16, not $LOOKUP_MAX_ROWS"
+ check_runtime_memory_knobs
++check_search_knobs
+ check_prepared_knobs
++check_bus_knobs
++check_prompt_split_knobs
++check_sampling_knobs
+ for v in THINKING_BUDGET_LOW THINKING_BUDGET_MEDIUM; do
+   [[ "${!v}" =~ ^(0|[1-9][0-9]{0,9})$ ]] && (( ${!v} <= 4294967295 )) || die "$v must be an integer from 0 to 4294967295, not ${!v}"
+ done
+ [[ -z "$REASONING_EFFORT" || "$REASONING_EFFORT" =~ ^(low|medium|high|xhigh|max)$ ]] || die "REASONING_EFFORT must be low, medium, high, xhigh or max"
+ [[ "$TOOL_GRAMMAR" =~ ^[01]$ ]] || die "TOOL_GRAMMAR must be 0 or 1, not $TOOL_GRAMMAR"
++[[ "$LOOP_GUARD" =~ ^[01]$ ]] || die "LOOP_GUARD must be 0 or 1, not $LOOP_GUARD"
++[[ "$LOOP_GUARD_STOP" =~ ^[01]$ ]] || die "LOOP_GUARD_STOP must be 0 or 1, not $LOOP_GUARD_STOP"
++[[ "$FOLD_LOOPS" =~ ^[01]$ ]] || die "FOLD_LOOPS must be 0 or 1, not $FOLD_LOOPS"
++[[ "$THINK_TEMP" =~ ^[01]$ ]] || die "THINK_TEMP must be 0 or 1, not $THINK_TEMP"
++[[ "$LOOP_GUARD_STOP" != 1 || "$LOOP_GUARD" == 1 ]] || die "LOOP_GUARD_STOP=1 requires LOOP_GUARD=1"
+ [[ -z "$TEMPERATURE" || "$TEMPERATURE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "TEMPERATURE must be a non-negative number, not $TEMPERATURE"
+ [[ -z "$TOP_P" || "$TOP_P" =~ ^(0\.[0-9]*[1-9][0-9]*|1(\.0+)?)$ ]] || die "TOP_P must be a decimal above 0 and at most 1, not $TOP_P"
+ [[ -z "$TOP_K" || "$TOP_K" =~ ^(0|[1-9][0-9]{0,6})$ ]] || die "TOP_K must be a non-negative integer, not $TOP_K"
+@@ -351,6 +364,7 @@ SERVE=(tensorfold-dsv41 serve /model --host "$HOST" --port "$PORT" --name "$SERV
+ [[ "${THINKING_BUDGET_LOW:-0}" == 0 ]] || SERVE+=(--thinking-budget-low "$THINKING_BUDGET_LOW")
+ [[ "${THINKING_BUDGET_MEDIUM:-0}" == 0 ]] || SERVE+=(--thinking-budget-medium "$THINKING_BUDGET_MEDIUM")
+ [[ "$LOOP_GUARD" != 1 ]] || SERVE+=(--loop-guard)
++[[ "$LOOP_GUARD_STOP" != 1 ]] || SERVE+=(--loop-guard-stop)
+ [[ -z "$TEMPERATURE" ]] || SERVE+=(--temperature "$TEMPERATURE")
+ [[ -z "$TOP_P" ]] || SERVE+=(--top-p "$TOP_P")
+ [[ -z "$TOP_K" ]] || SERVE+=(--top-k "$TOP_K")

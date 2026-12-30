@@ -1,6 +1,6 @@
 # 客户端接入（codex / Qwen Code）
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > Status: 生效事实
 > **客户端配置都在各台 Mac 的家目录中，不进本仓库**——改配置或换机需按本页核对，且记录改动时必须标明机器（**A** = `Matthews-MacBook-Pro`、**B** = `mbpm5.local`）并贴实测输出。
 
@@ -27,6 +27,7 @@
 <!-- END generated:clients -->
 
 - **端口不区分后端，主机名也要看清**：`:8000` 同时用于 DGX（`100.97.87.120:8000`）与 Mac 本地 omlx（`127.0.0.1:8000`）；`:8888` 被 3 个栈复用。永远以 `/v1/models` 返回的 served name 为准。
+- **`dsv411214` 思考开着时 `temperature` 不生效**（2026-12-30 起）：写了不报错，一律按 1.0 采样，和 DeepSeek 官方 API 一致。要确定性输出就关思考；`top_p` 和各种 penalty 仍按请求的来（[notes](../../stacks/dsv411214/notes.md)）。
 - **内置 `reasoning:false` 无效**：codex / Qwen Code 自带的 `reasoning:false` 不对自建引擎生效，必须按上表发送 `STACK_THINK_OFF`；CoT 字段逐栈不同，不能按模型名猜测（[gotchas.md](gotchas.md) #9）。
 
 ## 经 DERP 的远端客户端走 `:8001` 缓冲入口

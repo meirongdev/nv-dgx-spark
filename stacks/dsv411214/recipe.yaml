@@ -11,10 +11,12 @@ upstream:
   on_head: /home/admin/dsv41-1214-recipe
   engine: >-
     上游 ashhart/TensorFold @ 83b5b7f186570f74066f31454b43f499d54a8628 (Zig 0.17.0, sm_121) +
-    155 个 GB10/TP2 补丁 (上游 v1.6.1 0001–0135 + stacks/dsv411214/patches-extra/0136–0162: HEAD_SCREEN 0-ULP 4-bit TC 筛选、
+    164 个 GB10/TP2 补丁 (上游 v1.6.1 0001–0135 + stacks/dsv411214/patches-extra/ 里的 30 个: HEAD_SCREEN 0-ULP 4-bit TC 筛选、
     k2=12 8-warp split-K、SESSION_REWIND、PREPARED_READERS/ADMIT_READERS、分段分词 memo 及 VISION=1 prompt_memo 修复、
     top_k 草稿保留、JsonCopy、lin2 17–64 行、全盘容错/异步 NVMe 落盘、PTX MCM 内存序修复、PREFILL_OWE_ALONE、
-    PREFETCH_LATE、GM_AHEAD、ENGRAM_X8 0-bit 8-bit 投影 + SM121 契约、DSML 长上下文纠偏) +
+    PREFETCH_LATE、GM_AHEAD、ENGRAM_X8 0-bit 8-bit 投影 + SM121 契约、DSML 长上下文纠偏；
+    2026-12-30 加 0174/0175/0178/0182/0183/0184/0185 七个上游未合并 PR，以及两个本地补丁：
+    0190 历史思考里的循环只进 prompt 一次、0191 思考模式忽略客户端 temperature) +
     CUDA C++ STREAM_SEARCH (stacks/dsv411214/stream-search/, 替换 Triton _stream_rb2, 3.31-3.50x) +
     xgrammar v0.2.8 (libtfgrammar.so) + GPU vision/video sidecar (dsv41-vision)。
     rank0 = tensorfold-dsv41 serve (OpenAI /v1/chat/completions, /v1/responses + Anthropic /v1/messages)，
@@ -53,14 +55,17 @@ weights:
     停旧栈后经 200G CX7 同步到 S1。
 
 image:
-  tag: tensorfold-dsv41:dsv41-mul1-tp2-08b9b16b7195
+  tag: tensorfold-dsv41:dsv41-mul1-tp2-20b187c81cd9
   base: nvcr.io/nvidia/pytorch:26.07-py3 (两台已有缓存 15b8de8baabe)
   build_workaround: >-
     2026-12-28 在 v1.6.1 (84df67098562，原目录备份于 S1 ~/dsv41-1214-recipe-v161-stock-backup-20261228，R2 备份于 ~/dsv41-1214-recipe-r2-backup-20261228)
     之上合入 stacks/dsv411214/patches-extra/0136–0162 与 stacks/dsv411214/stream-search/ (PR #316/#321/#324/#325/#327/#331/#334/#338/#339/#341/#344/#349/#353/#355/#356/#361/#362)，
     全程命中 S1 本地 BuildKit 与 Zig 增量缓存经 HF_HUB_OFFLINE=1 ./scripts/prepare.sh 离线构建与同步。
+    2026-12-30 在 08b9b16b7195 之上再合入 PR #365/#369/#370/#371/#374/#375/#376（0174–0185）与本地 0190/0191，同样离线构建。
+    上游脚本的改动（新开关的转发与校验、generate_assets.sh 的枚举戳记）存为 stacks/dsv411214/recipe-scripts.diff，
+    对上游 v1.6.1 的 git apply 即可复原；改动前的整个目录备份于 S1 ~/dsv41-1214-recipe-r3-backup-20261230。
 
-local_deviations:   # 全在 stacks/dsv411214/local.sh
+local_deviations:   # 参数全在 stacks/dsv411214/local.sh；launch.sh 另在启动后把引擎其他线程移出主线程的核 (2026-12-30，类似上游 PR #368)
   WORKER: admin@192.168.200.102
   FABRIC_PEER: 192.168.200.102
   MODEL_DIR: /home/admin/models/hf/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
@@ -97,7 +102,6 @@ local_deviations:   # 全在 stacks/dsv411214/local.sh
   COEF_LATE: 1                          # 2026-12-28：延迟 R=1 / DSpark mHC 系数发射
   ROCE_CPU: 18                          # 2026-12-28：RoCE 忙轮询线程钉死 Cortex-X925 超大核 (CPU 18, 3.9 GHz)
   ROCE_BLOCKS: 8                        # 2026-12-28：RoCE allreduce 8-block 网格
-  L2PF_O_NO_IX: 1                       # 2026-12-28：O-proj 跳过 indexer 权重 L2 预取
   L2PF_PACE_GBPS: 210                   # 2026-12-28 (PR #350)：L2 预取速率模型 150→210 GB/s，单流 decode +5.4% / 32K prefill +3.3%
   DENSE_PDL: 1                          # 2026-12-28：sm_121 Programmatic Dependent Launch
   SESSION_ASYNC: 1                      # 2026-12-28 (PR #344 0157–0158)：异步 NVMe 会话落盘 + restore 优先队列
@@ -107,6 +111,21 @@ local_deviations:   # 全在 stacks/dsv411214/local.sh
   GM_AHEAD: 1                           # 2026-12-28 (PR #324 0159)：x3gm3 专家权重 cp.async.bulk.prefetch L2 预取
   ENGRAM_X8: 1                          # 2026-12-28 (PR #325/#349 0160–0161)：0-bit 无损 8-bit engram.wkv (2..16 行，+150 MiB/rank)
   STREAM_SEARCH: 1                      # 2026-12-28 (PR #318/#355)：CUDA C++ 8 行共享解包替换 Triton _stream_rb2 (3.31-3.50x)
+  MAX_TOKENS: 65536                     # 2026-12-30：请求没带 max_tokens 时的默认回复上限（上游 262144）；不是硬上限，防循环回复一直写到 262144
+  L2PF_X_MB: 9                          # 2026-12-30 (PR #364)：.x 处 L2 预取预算 16 → 9 MiB
+  GAP: 1                                # 2026-12-30 (PR #365 0178)：两轮解码之间的主机侧工作挪到 GPU 忙的时候做
+  L2PF_O_LATE: 1                        # 2026-12-30 (PR #374 0184)：搜索层的 O 预取等搜索读完 key 再发；与 12-28 起用的 L2PF_O_NO_IX=1 互斥，后者已删
+  REINDEX_FIRST: 1                      # 2026-12-30 (PR #374 0184)：搜索旧 key 的层先算 query，搜索不用等 wq_b
+  BUS_PIECES: 4                         # 2026-12-30 (PR #375 0185)：L2 预取每次只排 4 块 × 32 KB，给同时进行的读留出总线
+  BUS_LEAD_US: 18                       # 同上，与跨机交换并行的预取再按 L2PF_PACE_GBPS 限速 18 µs
+  L2PF_F_MB: 10.75                      # 2026-12-30 (PR #381)：.f 处预取预算 11 → 10.75 MiB
+  L2PF_O_MB: 6                          # 2026-12-30 (PR #381)：.o 处预取预算 16 → 6 MiB
+  PF_SEARCH_SPLIT: all                  # 2026-12-30 (PR #376 0183)：prompt 的上下文搜索两台各算一半的行再交换位置（要求 KV_SPLIT=0）
+  PF_MHC_STORES: 1                      # 2026-12-30 (PR #370 0175)：prefill 的 mHC 部分和用 16 字节写
+  FOLD_LOOPS: 1                         # 2026-12-30 (本地 0190)：带工具的思考对话里，以逐字循环结尾的历史思考折成一遍再进 prompt
+  THINK_TEMP: 1                         # 2026-12-30 (本地 0191)：思考模式忽略请求的 temperature，用服务端默认 1.0，与 DeepSeek 官方 API 一致
+  # 镜像里有但没开：PF_W2_COMBINE (0174，要 FP32 路由输出，与 PF_MOE_BF16_Y=1 冲突)、PF_ROUTER_SPLIT (0183，与 PF_ROUTER_TC=1 互斥)、
+  # DRAFT_TOPK (0182，只影响带 top_k 1–64 的请求，线上没有)
   PATH: 补 ~/.local/bin
 
 memory:
@@ -116,11 +135,13 @@ memory:
     2026-12-28 v1.6.1+ (08b9b16b7195, patches 0001–0162 + CUDA STREAM_SEARCH + ENGRAM_X8 +150 MiB/rank) + 2M KV 池 (spark-attic 2044 MiB/台)：
     加载完 S1 9.1 / S2 9.2 GiB；128K + 54K 并发读写 + C=4 压测全程 101 次 2s 采样双机完全对称最低 S1 7.39 / S2 7.39 GiB (max 8.91 GiB)；
     5h 生产流量 Prometheus 采样最低 S1 6.29 / S2 6.11 GiB（0 告警、0 stale、0 graph 淘汰）。
+    2026-12-30 重建后 (20b187c81cd9)：加载完 S1 8.6 / S2 9.5 GiB，压测期间最低 S1 6.5 / S2 5.1 GiB (Prometheus；重建前两天的低点是 5.4 / 4.8)。
 
 measured:
   load: >-
     首次启动 567.8s；2026-12-28 启用 PREPARED_READERS=4 + ADMIT_READERS=16 后，100.2 GiB prepared 读盘从 91.7s 降至 8.42s
     (10.9×)，带首次 Zig 校准重启 64.1s，命中校准缓存的常规重启仅 38.6s。
+    2026-12-30 重建镜像停机 17 min 14 s (编译 11 min 41 s；AOT 清单没变，枚举由 needs.stamp 跳过，compiled 0)。
   smoke: >-
     2026-12-19 make test + 容器内 PyAV 实测：/v1/models、thinking 开关与 reasoning_content 负验证、
     /v1/responses 7 档 effort 全 200、/v1/messages (disabled+adaptive) 全 200、RoCE 360 tok 发送 256 MB、
@@ -148,3 +169,7 @@ measured:
     multi C=1 中位 61.04 (峰 63.3, +9.7% vs R2) / decode 中位 59.41 (59.0–60.9) / C=4 峰 133.4 (单流 34.13)；
     并发 54K 冷读 (2,231 tok/s) 与 512 tok 写流 (39.1 tok/s) 平顺并行；VISION=1 下 17.9K 多轮续接 5.54s → 0.26–0.27s；
     make test 首次全项通过（含 concurrent==solo 8/8 equal，21.8K 长上下文 6.6s）。
+    2026-12-30 重建镜像 (20b187c81cd9) 前后同口径实测（报告见 benchmarks/dsv411214-rebuild-2026-12-30/README.md）：
+    每轮解码校正草稿数后 -0.232 ± 0.034 ms (-0.71%, 新种子) / -0.176 ± 0.042 ms (-0.54%, 固定种子)，关草稿每轮 20.71 → 20.54 ms；
+    冷 prefill 8K 3,171 → 3,176 / 32K 3,471 → 3,461 / 128K 3,367 → 3,408 tok/s；关草稿的贪心回复 8/8 逐 token 相同；
+    历史里带 6 轮循环的合成对话，下一轮再循环 8/24 → 0/24；make test 全过。

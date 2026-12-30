@@ -1,0 +1,610 @@
+{
+ "schema": 1,
+ "label": "t2-08b9b16b",
+ "model": "DeepSeek-V4.1-Flash-1214",
+ "url": "http://127.0.0.1:8000",
+ "salt": "6bf6d507",
+ "seed": 1234,
+ "thinking": false,
+ "started": "2026-12-28T23:32:15+0800",
+ "host": "spark-ccf3",
+ "python": "3.12.3",
+ "argv": [
+  "--url",
+  "http://127.0.0.1:8000",
+  "--suite",
+  "decode,multi",
+  "--reps",
+  "5",
+  "--label",
+  "t2-08b9b16b",
+  "--out",
+  "/home/admin/bench-t2-20261228/c4.json"
+ ],
+ "snapshots": {},
+ "runs": [
+  {
+   "prompt_tokens": 38,
+   "completion_tokens": 256,
+   "cached_tokens": 0,
+   "ttft_s": 0.2087222570553422,
+   "prefill_tok_s": 182.06012399494315,
+   "decode_tok_s": 58.96005208734291,
+   "total_s": 4.533926175907254,
+   "sse_events": 256,
+   "finish_reason": "length",
+   "t_last": 3464974.781193777,
+   "text": "# The Machine That Remade the World: A History of the Printing Press\n\nFew inventions have reshaped human civilization as profoundly as the printing press. Before its arrival, knowledge moved at the speed of a scribe's hand and the life of a manuscript, and books were rare treasures locked away in monasteries and princely libraries. After its arrival, ideas could multiply exponentially, crossing borders, languages, and social classes with a speed that stunned contemporaries and unsettled authorities. The story of the printing press is not merely a story about a machine; it is a story about how a technology of reproduction transformed religion, politics, science, commerce, and the very texture of everyday life. To trace its history is to trace the making of the modern world.\n\n## The World Before Print\n\nTo appreciate the printing press, one must first understand the world it entered. For centuries, books in Europe were produced by hand, primarily by monastic scribes working in scriptoria. Copying a single Bible could take a monk a year or more, and the resulting manuscripts were so costly that only the wealthiest institutions and individuals could own them. Libraries were small and precious; a single volume might be chained to a lectern to prevent theft. The labor of copying was also prone to error,",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 58.96801402316538,
+    "seconds": 4.324378296,
+    "prefill_seconds": 0.206321515,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 0.206599032,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "f185fac00ce5",
+    "token_sha256": "f185fac00ce5cb547eb99be211b09b7eb2e811fe1677da72b133eb4b6510fbc4",
+    "min_rows": 1,
+    "prompt": 38,
+    "cached": 0,
+    "ttft_s": 0.2066,
+    "finish": "done",
+    "completion": 256,
+    "prefill_s": 0.2063,
+    "decode_s": 4.3244,
+    "rounds": 139,
+    "drafted": 206,
+    "accepted": 116
+   },
+   "draft": {
+    "drafted": 206,
+    "accepted": 116,
+    "accepted_over_drafted": 0.5631067961165048
+   },
+   "suite": "decode",
+   "rep": 0
+  },
+  {
+   "prompt_tokens": 38,
+   "completion_tokens": 256,
+   "cached_tokens": 0,
+   "ttft_s": 0.2042519119568169,
+   "prefill_tok_s": 186.0447700878021,
+   "decode_tok_s": 60.933749874369035,
+   "total_s": 4.38923825789243,
+   "sse_events": 256,
+   "finish_reason": "length",
+   "t_last": 3464979.170816319,
+   "text": "# The Machine That Remade the World: A History of the Printing Press\n\nFew inventions in human history have reshaped civilization as profoundly as the printing press. Before its arrival, knowledge moved at the speed of a scribe's hand and the life of a manuscript, and books were rare treasures locked away in monasteries and princely libraries. After its arrival, ideas could multiply exponentially, crossing borders, languages, and social classes with a speed that stunned contemporaries. The story of the printing press is not merely a story about a machine; it is a story about how a technology of ink, metal, and paper became a technology of thought, politics, religion, and identity. To trace its history is to trace the transformation of Europe from a world of handwritten authority into a world of mass communication\u2014and eventually to follow that transformation across the globe.\n\n## The World Before Print\n\nTo understand the printing press, one must first understand the world it entered. For centuries, books in Europe were produced by hand, primarily by monastic scribes working in scriptoria. A single copy of a Bible might take a monk a year or more to complete, and the resulting manuscript was so expensive that only the wealthiest institutions and individuals could own one. The copying process was also prone to error:",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 60.93109977711838,
+    "seconds": 4.185054938,
+    "prefill_seconds": 0.202944902,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 0.203152564,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "42cb5e17a51a",
+    "token_sha256": "42cb5e17a51a57656ecee9844d87fe8ef432b4d87b2fa0143fae9e1173d5f2f9",
+    "min_rows": 1,
+    "prompt": 38,
+    "cached": 0,
+    "ttft_s": 0.2032,
+    "finish": "done",
+    "completion": 256,
+    "prefill_s": 0.2029,
+    "decode_s": 4.1851,
+    "rounds": 135,
+    "drafted": 219,
+    "accepted": 120
+   },
+   "draft": {
+    "drafted": 219,
+    "accepted": 120,
+    "accepted_over_drafted": 0.547945205479452
+   },
+   "suite": "decode",
+   "rep": 1
+  },
+  {
+   "prompt_tokens": 38,
+   "completion_tokens": 256,
+   "cached_tokens": 0,
+   "ttft_s": 0.20333419973030686,
+   "prefill_tok_s": 186.88444959284496,
+   "decode_tok_s": 59.057135145580325,
+   "total_s": 4.521264673676342,
+   "sse_events": 256,
+   "finish_reason": "length",
+   "t_last": 3464983.692283615,
+   "text": "# The Machine That Remade the World: A History of the Printing Press\n\nFew inventions have reshaped human civilization as profoundly as the printing press. Before its arrival, knowledge moved at the speed of a scribe's hand and the life of a manuscript, and books were rare treasures locked away in monasteries and princely libraries. After its arrival, ideas could multiply exponentially, crossing borders, oceans, and social classes with a speed that alarmed kings and delighted scholars. The story of the printing press is not merely a story about machinery; it is a story about religion, politics, economics, science, and the very nature of human memory. It stretches from the carved seals of ancient Mesopotamia to the digital presses of the twenty-first century, and each stage of its development reveals something essential about the societies that built and used it.\n\n## Precursors: Printing Before the Press\n\nLong before movable type, humans found ways to reproduce images and text mechanically. The oldest known printing techniques date back thousands of years: Mesopotamian cylinder seals, carved in relief and rolled across wet clay, functioned as miniature printing plates. In China, the practice of stamping seals onto documents evolved into woodblock printing, in which entire pages were carved into wooden blocks, inked, and pressed onto paper.",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 59.058059086690434,
+    "seconds": 4.317784972,
+    "prefill_seconds": 0.20278667,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 0.202995084,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "61b5325e5f32",
+    "token_sha256": "61b5325e5f326596709bd5102907bb0146882e4fd9d95ce66eed3bb7715fcf86",
+    "min_rows": 1,
+    "prompt": 38,
+    "cached": 0,
+    "ttft_s": 0.203,
+    "finish": "done",
+    "completion": 256,
+    "prefill_s": 0.2028,
+    "decode_s": 4.3178,
+    "rounds": 141,
+    "drafted": 208,
+    "accepted": 114
+   },
+   "draft": {
+    "drafted": 208,
+    "accepted": 114,
+    "accepted_over_drafted": 0.5480769230769231
+   },
+   "suite": "decode",
+   "rep": 2
+  },
+  {
+   "prompt_tokens": 38,
+   "completion_tokens": 256,
+   "cached_tokens": 0,
+   "ttft_s": 0.20389475813135505,
+   "prefill_tok_s": 186.3706568440532,
+   "decode_tok_s": 59.62173322246146,
+   "total_s": 4.480931846424937,
+   "sse_events": 256,
+   "finish_reason": "length",
+   "t_last": 3464988.173320244,
+   "text": "# The Machine That Remade the World: A History of the Printing Press\n\nFew inventions in human history have exerted as profound and far-reaching an influence as the printing press. Before its arrival, knowledge moved at the speed of a scribe's hand and the endurance of a traveler's legs; after it, ideas could multiply exponentially, crossing borders and oceans with a speed that fundamentally altered the trajectory of civilization. The story of the printing press is not merely a story about a machine\u2014it is a story about religion, politics, science, economics, and the very nature of human consciousness. To trace its history is to trace the history of the modern world itself, from the workshops of fifteenth-century Germany to the digital presses of the twenty-first century.\n\n## The World Before Print\n\nTo appreciate the revolutionary character of the printing press, one must first understand the world it entered. For millennia, the written word was the preserve of a tiny elite. In Europe during the Middle Ages, books were produced almost exclusively by monastic scribes who labored for months or even years to copy a single manuscript by hand. These works were painstakingly illuminated with gold leaf and colored inks, and they were so costly that only the wealthiest individuals, cathedrals, and universities could afford them",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 59.612810489720374,
+    "seconds": 4.277604057,
+    "prefill_seconds": 0.202429814,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 0.203342412,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "3c987a9670b0",
+    "token_sha256": "3c987a9670b09c5c8afdcf1d0f690270f11c99ead769798c35f8e3f4bf6bc7a9",
+    "min_rows": 1,
+    "prompt": 38,
+    "cached": 0,
+    "ttft_s": 0.2033,
+    "finish": "done",
+    "completion": 256,
+    "prefill_s": 0.2024,
+    "decode_s": 4.2776,
+    "rounds": 138,
+    "drafted": 223,
+    "accepted": 117
+   },
+   "draft": {
+    "drafted": 223,
+    "accepted": 117,
+    "accepted_over_drafted": 0.5246636771300448
+   },
+   "suite": "decode",
+   "rep": 3
+  },
+  {
+   "prompt_tokens": 38,
+   "completion_tokens": 256,
+   "cached_tokens": 0,
+   "ttft_s": 0.20394635014235973,
+   "prefill_tok_s": 186.32351093057088,
+   "decode_tok_s": 59.40873264712912,
+   "total_s": 4.496341205202043,
+   "sse_events": 256,
+   "finish_reason": "length",
+   "t_last": 3464992.669738488,
+   "text": "# The Machine That Remade the World: A History of the Printing Press\n\nFew inventions in human history have reshaped society as profoundly as the printing press. Before its arrival, knowledge moved at the speed of a scribe's hand and the life of a manuscript, and books were rare, precious objects guarded by institutions of power. After its arrival, ideas could travel faster than armies, and the written word became a force capable of toppling monarchies, launching reformations, and igniting scientific revolutions. The story of the printing press is not a single moment of invention but a long arc stretching from ancient stamps and carved blocks to the industrial presses of the nineteenth century and the digital typography of our own age. To understand the press is to understand how information itself became a form of power\u2014and how the struggle to control it has shaped the modern world.\n\n## Precursors: The Long Road to Movable Type\n\nLong before Johannes Gutenberg assembled his famous workshop in Mainz, humans had been experimenting with ways to reproduce text mechanically. The earliest known printing technology emerged in East Asia. Woodblock printing\u2014carving an entire page of text or imagery into a single block of wood, inking it, and pressing paper against it\u2014was practiced in China by the seventh",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 59.415051506373416,
+    "seconds": 4.291841773,
+    "prefill_seconds": 0.203424467,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 0.203660145,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "3746dd2b9746",
+    "token_sha256": "3746dd2b97463a7257251162c0e3742d077bf090401e42665e811056b7f35392",
+    "min_rows": 1,
+    "prompt": 38,
+    "cached": 0,
+    "ttft_s": 0.2037,
+    "finish": "done",
+    "completion": 256,
+    "prefill_s": 0.2034,
+    "decode_s": 4.2918,
+    "rounds": 136,
+    "drafted": 233,
+    "accepted": 119
+   },
+   "draft": {
+    "drafted": 233,
+    "accepted": 119,
+    "accepted_over_drafted": 0.5107296137339056
+   },
+   "suite": "decode",
+   "rep": 4
+  },
+  {
+   "suite": "multi",
+   "streams": 1,
+   "rep": 0,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    60.595086505890485
+   ],
+   "ttft_s": [
+    0.21068178676068783
+   ],
+   "completion_tokens": 256,
+   "window_s": 4.2082620011642575,
+   "aggregate_tok_s": 60.595086505890485,
+   "mean_stream_decode_tok_s": 60.595086505890485,
+   "draft": {
+    "drafted": 194,
+    "accepted": 116
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 1,
+   "rep": 1,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    61.04436671962225
+   ],
+   "ttft_s": [
+    0.210102251265198
+   ],
+   "completion_tokens": 256,
+   "window_s": 4.177289628889412,
+   "aggregate_tok_s": 61.04436671962225,
+   "mean_stream_decode_tok_s": 61.04436671962225,
+   "draft": {
+    "drafted": 206,
+    "accepted": 118
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 1,
+   "rep": 2,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    63.27723805541386
+   ],
+   "ttft_s": [
+    0.2099528149701655
+   ],
+   "completion_tokens": 256,
+   "window_s": 4.029885118827224,
+   "aggregate_tok_s": 63.27723805541386,
+   "mean_stream_decode_tok_s": 63.27723805541386,
+   "draft": {
+    "drafted": 226,
+    "accepted": 127
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 1,
+   "rep": 3,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    58.47773825886975
+   ],
+   "ttft_s": [
+    0.21058743726462126
+   ],
+   "completion_tokens": 256,
+   "window_s": 4.360633765812963,
+   "aggregate_tok_s": 58.47773825886975,
+   "mean_stream_decode_tok_s": 58.47773825886975,
+   "draft": {
+    "drafted": 209,
+    "accepted": 121
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 1,
+   "rep": 4,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    61.43892570582508
+   ],
+   "ttft_s": [
+    0.21146804420277476
+   ],
+   "completion_tokens": 256,
+   "window_s": 4.150463196914643,
+   "aggregate_tok_s": 61.43892570582508,
+   "mean_stream_decode_tok_s": 61.43892570582508,
+   "draft": {
+    "drafted": 202,
+    "accepted": 119
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 2,
+   "rep": 0,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    45.13618939584147,
+    45.02103620311948
+   ],
+   "ttft_s": [
+    0.4514949703589082,
+    0.21022540284320712
+   ],
+   "completion_tokens": 512,
+   "window_s": 5.891139401122928,
+   "aggregate_tok_s": 86.57068951768267,
+   "mean_stream_decode_tok_s": 45.078612799480474,
+   "draft": {
+    "drafted": 430,
+    "accepted": 225
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 2,
+   "rep": 1,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    44.66373693354338,
+    48.67600209183555
+   ],
+   "ttft_s": [
+    0.21011983510106802,
+    0.45111491018906236
+   ],
+   "completion_tokens": 512,
+   "window_s": 5.7093297047540545,
+   "aggregate_tok_s": 89.32747386708677,
+   "mean_stream_decode_tok_s": 46.669869512689466,
+   "draft": {
+    "drafted": 426,
+    "accepted": 233
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 2,
+   "rep": 2,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    45.431074609256996,
+    46.10782847231468
+   ],
+   "ttft_s": [
+    0.41955488501116633,
+    0.4195758607238531
+   ],
+   "completion_tokens": 512,
+   "window_s": 5.612960284110159,
+   "aggregate_tok_s": 90.86114531110601,
+   "mean_stream_decode_tok_s": 45.76945154078584,
+   "draft": {
+    "drafted": 418,
+    "accepted": 225
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 2,
+   "rep": 3,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    45.348851396481635,
+    45.13603381279621
+   ],
+   "ttft_s": [
+    0.21040883101522923,
+    0.4519034530967474
+   ],
+   "completion_tokens": 512,
+   "window_s": 5.890985518228263,
+   "aggregate_tok_s": 86.57295089623383,
+   "mean_stream_decode_tok_s": 45.242442604638924,
+   "draft": {
+    "drafted": 405,
+    "accepted": 222
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 2,
+   "rep": 4,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    46.70030448946359,
+    49.95680691162688
+   ],
+   "ttft_s": [
+    0.41993533121421933,
+    0.41989616304636
+   ],
+   "completion_tokens": 512,
+   "window_s": 5.460496684070677,
+   "aggregate_tok_s": 93.39809718917485,
+   "mean_stream_decode_tok_s": 48.32855570054524,
+   "draft": {
+    "drafted": 401,
+    "accepted": 236
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 4,
+   "rep": 0,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    34.2880848633641,
+    36.08959159710514,
+    34.28946429093884,
+    31.63296126058826
+   ],
+   "ttft_s": [
+    0.8714867350645363,
+    0.8713392168283463,
+    0.8719215160235763,
+    0.21140874829143286
+   ],
+   "completion_tokens": 1024,
+   "window_s": 8.097534991800785,
+   "aggregate_tok_s": 125.9642596213302,
+   "mean_stream_decode_tok_s": 34.07502550299908,
+   "draft": {
+    "drafted": 776,
+    "accepted": 456
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 4,
+   "rep": 1,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    35.50264995813347,
+    34.52383869189052,
+    34.889207088681566,
+    34.04897599296025
+   ],
+   "ttft_s": [
+    0.6313633820973337,
+    0.631537411827594,
+    0.63144376501441,
+    0.8750803270377219
+   ],
+   "completion_tokens": 1024,
+   "window_s": 7.732716558966786,
+   "aggregate_tok_s": 131.9070720130324,
+   "mean_stream_decode_tok_s": 34.741167932916454,
+   "draft": {
+    "drafted": 782,
+    "accepted": 484
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 4,
+   "rep": 2,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    33.774774577196496,
+    34.89512548418485,
+    33.35097261570037,
+    34.503855467909695
+   ],
+   "ttft_s": [
+    0.838005430996418,
+    0.8375887461006641,
+    0.837628026958555,
+    0.8379825986921787
+   ],
+   "completion_tokens": 1024,
+   "window_s": 7.645953925792128,
+   "aggregate_tok_s": 133.40389046280148,
+   "mean_stream_decode_tok_s": 34.13118203624785,
+   "draft": {
+    "drafted": 733,
+    "accepted": 458
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 4,
+   "rep": 3,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    32.3104484783713,
+    34.43156977784186,
+    34.6976321414323,
+    35.964546587633365
+   ],
+   "ttft_s": [
+    0.21083453111350536,
+    0.8739193482324481,
+    0.8727771979756653,
+    0.8733038809150457
+   ],
+   "completion_tokens": 1024,
+   "window_s": 8.069000537972897,
+   "aggregate_tok_s": 126.40970776986036,
+   "mean_stream_decode_tok_s": 34.351049246319704,
+   "draft": {
+    "drafted": 777,
+    "accepted": 478
+   }
+  },
+  {
+   "suite": "multi",
+   "streams": 4,
+   "rep": 4,
+   "errors": [],
+   "per_stream_decode_tok_s": [
+    34.312331819549435,
+    35.07262705911784,
+    35.07279492769943,
+    31.610960572637907
+   ],
+   "ttft_s": [
+    0.8758543715812266,
+    0.8741087866947055,
+    0.8750634188763797,
+    0.21197517914697528
+   ],
+   "completion_tokens": 1024,
+   "window_s": 8.09569448698312,
+   "aggregate_tok_s": 125.99289679718453,
+   "mean_stream_decode_tok_s": 34.01717859475115,
+   "draft": {
+    "drafted": 799,
+    "accepted": 476
+   }
+  }
+ ],
+ "summary": {
+  "decode.tok_s": 59.40873264712912,
+  "decode.ttft_s": 0.20394635014235973,
+  "decode.accepted_over_drafted": 0.547945205479452,
+  "multi.1.aggregate_tok_s": 61.04436671962225,
+  "multi.1.per_stream_tok_s": 61.04436671962225,
+  "multi.2.aggregate_tok_s": 89.32747386708677,
+  "multi.2.per_stream_tok_s": 45.76945154078584,
+  "multi.4.aggregate_tok_s": 126.40970776986036,
+  "multi.4.per_stream_tok_s": 34.13118203624785,
+  "errors": 0
+ },
+ "finished": "2026-12-28T23:34:11+0800"
+}

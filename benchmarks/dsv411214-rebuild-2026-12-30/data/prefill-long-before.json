@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "label": "before",
+ "model": "DeepSeek-V4.1-Flash-1214",
+ "url": "http://127.0.0.1:8000",
+ "salt": "r3",
+ "seed": 1234,
+ "thinking": false,
+ "started": "2026-12-30T17:06:47+0800",
+ "host": "spark-ccf3",
+ "python": "3.12.3",
+ "argv": [
+  "--url",
+  "http://127.0.0.1:8000",
+  "--suite",
+  "prefill",
+  "--prefill-sizes",
+  "131072",
+  "--reps",
+  "1",
+  "--salt",
+  "r3",
+  "--label",
+  "before",
+  "--out",
+  "/home/admin/bench-20261230/r3/prefill-long-before.json"
+ ],
+ "snapshots": {},
+ "runs": [
+  {
+   "prompt_tokens": 125532,
+   "completion_tokens": 1,
+   "cached_tokens": 0,
+   "ttft_s": 37.28642363380641,
+   "prefill_tok_s": 3366.694570465164,
+   "decode_tok_s": null,
+   "total_s": 37.286496209912,
+   "sse_events": 1,
+   "finish_reason": "length",
+   "t_last": 3614679.760028429,
+   "text": "ok",
+   "server": {
+    "enable_thinking": false,
+    "reasoning_effort": "none",
+    "engine": "dsv41-cuda",
+    "tokens_per_second": 0.0,
+    "seconds": 0.000212193,
+    "prefill_seconds": 37.21113575,
+    "prefill_widths": [],
+    "prefill_raised": [],
+    "time_to_first_token": 37.284242399,
+    "sampling": "greedy",
+    "drafts": true,
+    "token_sha": "b6b1b469ea43",
+    "token_sha256": "b6b1b469ea43c90a602e7ae3bdea001b11f66c17337dec23df0b0249542357ee",
+    "min_rows": 0,
+    "prompt": 125532,
+    "cached": 0,
+    "ttft_s": 37.2842,
+    "finish": "done",
+    "completion": 1,
+    "prefill_s": 37.2111,
+    "decode_s": 0.0002,
+    "rounds": 0,
+    "drafted": 0,
+    "accepted": 0
+   },
+   "draft": {
+    "drafted": 0,
+    "accepted": 0
+   },
+   "suite": "prefill",
+   "target_tokens": 131072,
+   "rep": 0
+  }
+ ],
+ "summary": {
+  "prefill.131072.ttft_s": 37.28642363380641,
+  "prefill.131072.tok_s": 3366.694570465164,
+  "errors": 0
+ },
+ "finished": "2026-12-30T17:07:24+0800"
+}

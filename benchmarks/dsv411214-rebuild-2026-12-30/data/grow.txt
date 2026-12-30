@@ -1,0 +1,12 @@
+plain   turn 0: prompt   6310 cached      0  recomputed  6310, new since the turn before  6310  ttft 2.245 s  
+plain   turn 1: prompt  12313 cached   6304  recomputed  6009, new since the turn before  6003  ttft 2.392 s  
+plain   turn 2: prompt  18316 cached  12304  recomputed  6012, new since the turn before  6003  ttft 2.139 s  
+plain   turn 3: prompt  24320 cached  18304  recomputed  6016, new since the turn before  6004  ttft 2.162 s  
+plain   turn 4: prompt  30324 cached  24304  recomputed  6020, new since the turn before  6004  ttft 2.144 s  
+plain   turn 5: prompt  36328 cached  30320  recomputed  6008, new since the turn before  6004  ttft 2.135 s  
+looped  turn 0: prompt   6641 cached      0  recomputed  6641, new since the turn before  6641  ttft 2.199 s  
+looped  turn 1: prompt  12974 cached   6640  recomputed  6334, new since the turn before  6333  ttft 2.171 s  
+looped  turn 2: prompt  19315 cached  12960  recomputed  6355, new since the turn before  6341  ttft 2.209 s  turns=1 bytes=4959
+looped  turn 3: prompt  25649 cached  19312  recomputed  6337, new since the turn before  6334  ttft 2.143 s  turns=1 bytes=4959
+looped  turn 4: prompt  31983 cached  25648  recomputed  6335, new since the turn before  6334  ttft 2.204 s  turns=1 bytes=4959
+looped  turn 5: prompt  38317 cached  31968  recomputed  6349, new since the turn before  6334  ttft 2.209 s  turns=1 bytes=4959

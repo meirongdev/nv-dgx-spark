@@ -1,6 +1,6 @@
 # 模型栈注册表与现役清单
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > Status: 生效事实
 > 本页是集群模型栈清单的文档真相源；**机器真相源**为 [`stacks/PRIMARY`](../../stacks/PRIMARY) 与 `stacks/<id>/stack.env`。
 > 新增栈契约见 [`stacks/README.md`](../../stacks/README.md)；换主力栈 SOP 见 [`runbooks/stack-switch.md`](../runbooks/stack-switch.md)。
@@ -12,7 +12,7 @@
 <!-- BEGIN generated:stacks -->
 | 栈 | 节点 | 端点 | 引擎 / 运行时 | 状态 |
 |---|---|---|---|---|
-| **DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.6.1+ 0136–0162, TensorFold Zig, DSpark 草稿)**<br>`STACK=dsv411214` | 2 | `:8000` `DeepSeek-V4.1-Flash-1214` | tensorfold-zig / docker | **primary (2026-12-19 起) —— 占两台 TP=2** |
+| **DeepSeek-V4.1-Flash-1214 EXL3 2.92bpw 双机 TP=2 (MiaAI-Lab v1.6.1+ 精选 0136–0191, TensorFold Zig, DSpark 草稿)**<br>`STACK=dsv411214` | 2 | `:8000` `DeepSeek-V4.1-Flash-1214` | tensorfold-zig / docker | **primary (2026-12-19 起) —— 占两台 TP=2** |
 | DeepSeek-V4.1-Flash-1017 EXL3 2.9bpw 双机 TP=2 (MiaAI-Lab recipe, TensorFold Zig, DSpark 草稿)<br>`STACK=dsv41` | 2 | `:8000` `DeepSeek-V4.1-Flash-1017` | tensorfold-zig / docker | rollback (1017, 2026-12-19 让位给 dsv411214) |
 | GLM-5.3-Flash EXL3 4bpw<br>`STACK=glm53` | 2 | `:8888` `GLM-5.3-Flash-EXL3` | vllm-exl3 / docker | rollback (TP=2, GLM) —— 850K ctx |
 | Qwen3.8-Flash-Next NVFP4 单机 (bilikaz hibrid48, K=5 MTP)<br>`STACK=hibrid48` | 1 | `:18300` `qwen3.8-flash-next` | vllm-hibrid48 / docker | rollback (S2 单机) —— 2026-09-30 让位给 hibrid48tp2 |
@@ -38,7 +38,7 @@
 
 | 栈 | 位置与文档 | 启停 / 回滚必知陷阱 |
 |---|---|---|
-| `dsv411214`（主力） | [`notes.md`](../../stacks/dsv411214/notes.md) · [`recipe.yaml`](../../stacks/dsv411214/recipe.yaml) | 上游 MiaAI-Lab v1.6.1 + `patches-extra/0136–0162` + `STREAM_SEARCH`（`08b9b16b7195`，冷启 `38.6 s`）在 S1 `/home/admin/dsv41-1214-recipe`，配置在 `stacks/dsv411214/local.sh`；`VISION_ON_WORKER=1` 将 `dsv41-vision` 放 S2（空闲 60s 卸载）；`memguard.sh` + `dgx-memwatch@dsv411214`（3/2%）双兜底；支持图像与视频 |
+| `dsv411214`（主力） | [`notes.md`](../../stacks/dsv411214/notes.md) · [`recipe.yaml`](../../stacks/dsv411214/recipe.yaml) | 上游 MiaAI-Lab v1.6.1 + `patches-extra/`（`0136–0191` 精选）+ `STREAM_SEARCH`（`20b187c81cd9`，冷启 `38.6 s`）在 S1 `/home/admin/dsv41-1214-recipe`，配置在 `stacks/dsv411214/local.sh`；`VISION_ON_WORKER=1` 将 `dsv41-vision` 放 S2（空闲 60s 卸载）；`memguard.sh` + `dgx-memwatch@dsv411214`（3/2%）双兜底；支持图像与视频 |
 | `dsv41` | [`notes.md`](../../stacks/dsv41/notes.md) · [`recipe.yaml`](../../stacks/dsv41/recipe.yaml) · [`tuning-cn.md`](../../stacks/dsv41/tuning-cn.md) | 旧 1017 回滚栈，上游 recipe 在 S1 `/home/admin/dsv41-recipe`，本地偏离只在 `stacks/dsv41/local.sh`；与 `dsv411214` 容器名/状态目录完全隔离，可一键回滚 |
 | `hibrid48tp2v52` | [`notes.md`](../../stacks/hibrid48tp2v52/notes.md) · [`recipe.yaml`](../../stacks/hibrid48tp2v52/recipe.yaml) | 上一任主力，仍持有 served name `qwen3.8-flash-next-tp2`；与 `hibrid48tp2` 共用容器名互斥；`run.sh` 等两机均 ≥100 GB 可用才建容器 |
 | `hibrid48tp2` | [`notes.md`](../../stacks/hibrid48tp2/notes.md) · [`recipe.yaml`](../../stacks/hibrid48tp2/recipe.yaml) | myllmbox kit v4.1，与 `hibrid48tp2v52` 共用容器名 |

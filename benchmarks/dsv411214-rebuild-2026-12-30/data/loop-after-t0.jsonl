@@ -1,0 +1,3 @@
+{"arm": "full:6", "v": 2, "s": 0, "id": "chatcmpl-849e34a79e2deba15d7d709a8e4f3ae5", "finish": "tool_calls", "tokens": 398, "prompt": 71243, "call": true, "think": 1094, "same": false, "loop": null, "dec": 6.527, "ttft": 0.663, "cached": 71232}
+{"arm": "full:6", "v": 0, "s": 0, "id": "chatcmpl-1f45500d3cd3290ff2439d5050c27133", "finish": "tool_calls", "tokens": 251, "prompt": 70595, "call": true, "think": 771, "same": false, "loop": null, "dec": 6.221, "ttft": 0.207, "cached": 70592}
+{"arm": "full:6", "v": 1, "s": 0, "id": "chatcmpl-edf84dcf07c8d74dcdcbd7133cbc6aee", "finish": "tool_calls", "tokens": 111, "prompt": 70853, "call": true, "think": 309, "same": true, "loop": null, "dec": 1.034, "ttft": 0.663, "cached": 70848}

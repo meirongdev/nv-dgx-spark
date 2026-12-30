@@ -1,0 +1,13 @@
+{"g": "warm", "k": 0, "id": "chatcmpl-9758c03dfef52402af3b69532a4826bb", "prompt": 7, "cached": 0, "tokens": 8, "rounds": 7, "ttft": 0.114, "decode": 0.143, "sha": "94e3302acdb5", "clean": true}
+{"g": "short", "k": 0, "id": "chatcmpl-be793db522fbbeece2f583ad66809832", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.137, "decode": 2.444, "sha": "271379ac4d71", "clean": true}
+{"g": "short", "k": 1, "id": "chatcmpl-52e7fd872c04c98b4354040300854236", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.138, "decode": 2.44, "sha": "f5d78742ddf8", "clean": true}
+{"g": "short", "k": 2, "id": "chatcmpl-2fa3373c3ca7945af53e7776347cbf45", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.137, "decode": 2.441, "sha": "b49fb91ca86f", "clean": true}
+{"g": "short", "k": 3, "id": "chatcmpl-266bbcf1ea146a0dc6e7e085862bce7d", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.138, "decode": 2.443, "sha": "f1e6081e587a", "clean": true}
+{"g": "short", "k": 4, "id": "chatcmpl-6688d8d9649d25c6dc11f0690b052cd5", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.141, "decode": 2.679, "sha": "c8c8bc19c974", "clean": true}
+{"g": "short", "k": 5, "id": "chatcmpl-c1bbedaedfefff0cd767849ed25811e0", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.143, "decode": 2.445, "sha": "b8a455fbf3d2", "clean": true}
+{"g": "short", "k": 0, "id": "chatcmpl-2bcdba5e67bb8b8d22a6edcb904efe7b", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.137, "decode": 2.443, "sha": "271379ac4d71", "clean": true}
+{"g": "short", "k": 1, "id": "chatcmpl-d64b3cbadd065aa4d985de7544050999", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.137, "decode": 2.444, "sha": "f5d78742ddf8", "clean": true}
+{"g": "short", "k": 2, "id": "chatcmpl-c0accf969a5495cc962b3281f160e99d", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.137, "decode": 2.445, "sha": "b49fb91ca86f", "clean": true}
+{"g": "short", "k": 3, "id": "chatcmpl-6231931eb0dc53d43de931991468e75e", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.138, "decode": 2.442, "sha": "f1e6081e587a", "clean": true}
+{"g": "short", "k": 4, "id": "chatcmpl-2fc104d6d3cd36da0c62cfa2480a5d8c", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.141, "decode": 2.447, "sha": "c8c8bc19c974", "clean": true}
+{"g": "short", "k": 5, "id": "chatcmpl-ce66b7495888e7310c8fdbcfa0f05262", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.142, "decode": 2.446, "sha": "b8a455fbf3d2", "clean": true}

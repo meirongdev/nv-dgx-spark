@@ -1,0 +1,179 @@
+From e28b26c346b76f5fd50b7bf60b6019cd61ea8771 Mon Sep 17 00:00:00 2001
+From: local patch <noreply@localhost>
+Date: Wed, 30 Dec 2026 16:49:14 +0800
+Subject: [PATCH] dsv41: 0191 TF_DSV41_THINK_TEMP: a thinking chat samples at
+ the server's temperature (off)
+
+DeepSeek's API takes a temperature in thinking mode without an error and without an effect. With the switch on, this
+server does the same; with thinking off, and on a server that is greedy by default, the request's temperature counts.
+---
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index 2068f0da7a72c150dc40c38003b3bf927ec5f95f..c8dfab9f3bcdb39993e538b3b3023ca954730f91 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -598,6 +598,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_DSV41_STREAM_RB` | tool, test | other |
+ | `TF_DSV41_SYNC_EACH` | tool, test | other |
+ | `TF_DSV41_TAIL_JOIN` | tool, test | other |
++| `TF_DSV41_THINK_TEMP` | release, tool, test | other |
+ | `TF_DSV41_TOOL_GRAMMAR` | release, tool, test | other |
+ | `TF_DSV41_TRACE_TOKENS` | tool, test | writes-content |
+ | `TF_DSV41_TREE` | tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 7f1c97ec39ed81429219dadebf180601617bad8b..9b4d9210572e301b19399d5548ac1630ec6dbbff 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -715,6 +715,7 @@ Tool controls for decode-TP gates, KV checks and the session-slots CLI stay loca
+ | `TF_DSV41_LOOKUP_MIN` | a whole count 1..64 (default 4) |
+ | `TF_DSV41_MAX_ROWS` | a whole count 2..16 (default 16) |
+ | `TF_DSV41_FOLD_LOOPS` | 0 or 1 (default 0). 1: in a thinking chat with tools, an earlier turn's reasoning that ends in a verbatim loop enters the prompt with the repeated passage once. Counts are bytes equal to those a period before: a whole period and at least 1,024 (256 for periods up to 32 bytes). Rank 0 renders the prompt, so only its value counts |
++| `TF_DSV41_THINK_TEMP` | 0 or 1 (default 0). 1: a thinking chat samples at the server's default temperature and its own `temperature` has no effect, as on DeepSeek's API; a server that is greedy by default keeps the request's. Only rank 0's value counts |
+ | `TF_DSV41_TREE` | a whole count 0 / 2 / 3 / 4 (default 0) |
+ | `TF_DSV41_TREE_DUP_MS` | a finite number from 0 (default 0.4) |
+ | `TF_DSV41_TREE_ROWS` | a whole count 1..15 (default 4) |
+diff --git a/zig/src/families/deepseek_v41/env_validate_test.zig b/zig/src/families/deepseek_v41/env_validate_test.zig
+index 0689ea765753029693f2bed5acdbbb5a0d55be1f..27ccca4e13201f899388d7e7f2bab6edb8f600ab 100644
+--- a/zig/src/families/deepseek_v41/env_validate_test.zig
++++ b/zig/src/families/deepseek_v41/env_validate_test.zig
+@@ -50,7 +50,7 @@ test "DeepSeek strict env: the shared table holds every runtime setting in its f
+         try t.expect(std.mem.startsWith(u8, r.name, "TF_DSV41_") or std.mem.eql(u8, r.name, "TF_EXPERIMENTAL") or std.mem.eql(u8, r.name, "TF_TP_KERNEL_IMAGE") or std.mem.eql(u8, r.name, "TF_SESSIONS_DISK_URING"));
+         counts[@backingInt(group(r))] += 1;
+     };
+-    try t.expectEqual([4]usize{ 143, 77, 49, 62 }, counts);
++    try t.expectEqual([4]usize{ 144, 77, 49, 62 }, counts);
+     try t.expectEqual(e.Kind.path, e.rule("TF_DSV41_LAYER_HASH").kind);
+ }
+ 
+diff --git a/zig/src/platform/environment_dsv41_rules.zig b/zig/src/platform/environment_dsv41_rules.zig
+index 7584e10690ffc402ab41b35c00745319ecf41f3e..ddc323ffd15d862d7d70a4458ac7556e24c6c184 100644
+--- a/zig/src/platform/environment_dsv41_rules.zig
++++ b/zig/src/platform/environment_dsv41_rules.zig
+@@ -120,6 +120,7 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_DSV41_SESSION_REWIND", .scope = .dsv41, .kind = .flag, .trim = " ", .forms = "0 or 1 (1 resumes a changed prompt inside a longer kept one, at the page where they part; replay prefill; unset or blank: 0)" },
+     .{ .name = "TF_DSV41_SCHEMA_PROMPT", .scope = .dsv41, .kind = .flag, .trim = " \t\r\n", .forms = "0 or 1" },
+     .{ .name = "TF_DSV41_FOLD_LOOPS", .scope = .dsv41, .kind = .flag, .forms = "0 or 1" },
++    .{ .name = "TF_DSV41_THINK_TEMP", .scope = .dsv41, .kind = .flag, .forms = "0 or 1" },
+     .{ .name = "TF_DSV41_TOOL_GRAMMAR", .scope = .dsv41, .kind = .flag, .trim = " ", .alias_of = "TENSORFOLD_TOOL_GRAMMAR", .forms = "0 or 1 (ignored while TENSORFOLD_TOOL_GRAMMAR is set)" },
+     .{ .name = "TF_DSV41_PIECE_RUNS", .scope = .dsv41, .kind = .flag, .forms = "0 or 1" },
+     .{ .name = "TF_DSV41_REPLAY_RUNS", .scope = .dsv41, .kind = .flag, .forms = "0 or 1" },
+diff --git a/zig/src/server/chat.zig b/zig/src/server/chat.zig
+index 60b55768c336349fba89ccfc5ef23b56e97c2417..a97cb38f7c7fc486fe745427b6f7bd5453502ea0 100644
+--- a/zig/src/server/chat.zig
++++ b/zig/src/server/chat.zig
+@@ -24,6 +24,7 @@ const engine_refusal = @import("engine_refusal.zig");
+ const witness_reply = @import("witness_reply.zig");
+ const workspace = @import("workspace.zig");
+ const reasoning_fold = @import("reasoning_fold.zig");
++const think_temperature = @import("think_temperature.zig");
+ const Value = json.Value;
+ const Cx = errors.Cx;
+ const Allocator = std.mem.Allocator;
+@@ -450,7 +451,9 @@ pub fn prepare(srv: *Server, cx: *Cx, initial: Input, gone: anytype) Failure!Pre
+         if (revision.manifest.base_prefix_end > 0) try shared.append(a, revision.manifest.base_prefix_end);
+         for (revision.manifest.files) |file| try shared.append(a, file.prompt_end);
+     };
+-    var sampling = try srv.resolveChoiceSampling(cx, f, input.temperature, rendered.ids, instruct, input.choice_seed);
++    const sampled: think_temperature.Read = if (thinking and (think_temperature.enabled() catch false)) try think_temperature.read(cx, f, srv.samplingDefaults(instruct, f)) else .{ .fields = f };
++    if (sampled.asked) |own| log.line("temperature {f} asked={d} used={d}", .{ log.Safe{ .text = input.id }, own, sampled.used });
++    var sampling = try srv.resolveChoiceSampling(cx, sampled.fields, input.temperature, rendered.ids, instruct, input.choice_seed);
+     if (sampling) |*s| s.seed = @import("choices.zig").seedOf(s.seed, input.choice); // choice 0: the seed as is
+     const draft_field = f.get("draft");
+     const drafts = srv.config.use_drafts and !(draft_field != null and draft_field.? == .bool and !draft_field.?.bool);
+diff --git a/zig/src/server/deepseek_chat_test.zig b/zig/src/server/deepseek_chat_test.zig
+index 8a9b47db3ccc9d47f2f425d71f41da49033dd3ad..0ecf272b7f88a9727a255640dd42f662351ad784 100644
+--- a/zig/src/server/deepseek_chat_test.zig
++++ b/zig/src/server/deepseek_chat_test.zig
+@@ -499,3 +499,47 @@ test "DeepSeek chat: folded loops: TF_DSV41_FOLD_LOOPS=1 shows a looped turn's p
+     _ = env.setenv(name, "yes", 1);
+     try t.expectError(error.InvalidEnvironment, @import("serve.zig").validateEnvironment());
+ }
++
++test "DeepSeek chat: TF_DSV41_THINK_TEMP=1 samples a thinking chat at the server's temperature, as the API does" {
++    const env = @import("sys").env;
++    const name = "TF_DSV41_THINK_TEMP";
++    var arena = std.heap.ArenaAllocator.init(t.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var tmp = try fixture(a, "deepseek_v41");
++    defer tmp.deinit();
++    var problem: []const u8 = "";
++    const hf = try HfText.load(a, t.io, tmp.path, null, a, &problem);
++    defer hf.deinit();
++    defer _ = env.unsetenv(name);
++    const own = "{\"temperature\":1.0,\"top_p\":0.95}";
++    const off = ",\"chat_template_kwargs\":{\"enable_thinking\":false}";
++    // the server's defaults, the request's fields, its temperature without and with the switch (0: greedy)
++    for ([_]struct { ?[]const u8, []const u8, f64, f64 }{
++        .{ own, ",\"temperature\":0.6,\"seed\":7,\"top_k\":5", 0.6, 1 },
++        .{ own, ",\"temperature\":0,\"seed\":7,\"top_k\":5", 0, 1 },
++        .{ own, ",\"temperature\":1,\"seed\":7,\"top_k\":5", 1, 1 },
++        .{ own, ",\"temperature\":null,\"seed\":7,\"top_k\":5", 1, 1 },
++        .{ own, ",\"seed\":7,\"top_k\":5", 1, 1 },
++        .{ own, off ++ ",\"temperature\":0.6,\"seed\":7,\"top_k\":5", 0.6, 0.6 }, // thinking off: the request's
++        .{ own, off ++ ",\"temperature\":0", 0, 0 },
++        .{ null, ",\"temperature\":0.6,\"seed\":7,\"top_k\":5", 0.6, 0.6 }, // a greedy server has none to put in its place
++        .{ "{\"temperature\":0}", ",\"temperature\":0.6,\"seed\":7,\"top_k\":5", 0.6, 0.6 },
++    }) |c| {
++        const body = try std.fmt.allocPrint(a, "{{\"model\":\"m\",\"max_tokens\":1,\"messages\":[{{\"role\":\"user\",\"content\":\"go\"}}]{s}}}", .{c[1]});
++        for ([_][:0]const u8{ "0", "1" }, [_]f64{ c[2], c[3] }) |value, want| {
++            _ = env.setenv(name, value, 1);
++            const got = try routed(a, hf, c[0], body);
++            if (want == 0) {
++                try t.expect(got.sampling == null);
++                continue;
++            }
++            try t.expectEqual(want, got.sampling.?.temperature);
++            try t.expectEqual(@as(u64, 7), got.sampling.?.seed); // everything else is the request's still
++            try t.expectEqual(@as(u32, 5), got.sampling.?.top_k);
++            try t.expectEqual(@as(f64, if (c[0] != null and c[0].?.len > 20) 0.95 else 1), got.sampling.?.top_p);
++        }
++    }
++    _ = env.setenv(name, "2", 1);
++    try t.expectError(error.InvalidEnvironment, @import("serve.zig").validateEnvironment());
++}
+diff --git a/zig/src/server/serve.zig b/zig/src/server/serve.zig
+index 0e4761a8674c64917067555a09fc5fe8eb90d800..9b81a6b86f674e190488f7ec64248a69598b779a 100644
+--- a/zig/src/server/serve.zig
++++ b/zig/src/server/serve.zig
+@@ -128,6 +128,7 @@ const ProfileEnvironment = struct {
+ pub fn validateEnvironment() !void {
+     _ = try @import("tool_grammar.zig").autoAllEnv();
+     _ = try @import("reasoning_fold.zig").enabled();
++    _ = try @import("think_temperature.zig").enabled();
+ }
+ /// Serves until a stop signal; the process exit status.
+ pub fn run(gpa: Allocator, io: std.Io, args: cli.Args, s: Setup) u8 {
+diff --git a/zig/src/server/think_temperature.zig b/zig/src/server/think_temperature.zig
+new file mode 100644
+index 0000000000000000000000000000000000000000..66a79b070d6411eb2927f07232c68a4bdd80a551
+--- /dev/null
++++ b/zig/src/server/think_temperature.zig
+@@ -0,0 +1,27 @@
++//! TF_DSV41_THINK_TEMP=1: a thinking chat samples at this server's default temperature, whatever temperature it asks for.
++//! DeepSeek's API does so: in thinking mode the parameter is no error and has no effect. Thinking off, it counts as ever.
++const std = @import("std");
++const json = @import("json");
++const fields = @import("fields.zig");
++const errors = @import("errors.zig");
++const Value = json.Value;
++
++pub fn enabled() !bool {
++    return @import("sys").environment.read(bool, "TF_DSV41_THINK_TEMP", false);
++}
++
++/// What a thinking chat's sampling is read from, and the temperature that no longer counts (null: nothing changed).
++pub const Read = struct { fields: Value, asked: ?f64 = null, used: f64 = 0 };
++
++/// `f` without its temperature. A server that is greedy by default has none to put in its place: `f` as it is.
++pub fn read(cx: *errors.Cx, f: Value, defaults: ?Value) errors.Refused!Read {
++    if (f.field("temperature") == null) return .{ .fields = f };
++    const own = (if (defaults) |d| if (d.field("temperature")) |x| x.float64() else null else null) orelse 0;
++    if (!(own > 0)) return .{ .fields = f };
++    const parsed = try fields.parseNumbers(cx, f); // a malformed value is refused as before
++    const asked = parsed.get("temperature").?.float64() orelse return .{ .fields = f };
++    if (asked == own) return .{ .fields = f };
++    const out = try json.copyObject(cx.a, f.object);
++    _ = out.orderedRemove("temperature");
++    return .{ .fields = .{ .object = out }, .asked = asked, .used = own };
++}

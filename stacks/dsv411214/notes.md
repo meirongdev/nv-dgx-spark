@@ -5,30 +5,77 @@
 ## At a glance
 
 - **DeepSeek-V4.1-Flash-1214 TP=2** (`dsv411214`, **primary** since 2026-12-19, S1+S2):
-  MiaAI-Lab v1.6.1 (`1035d447`) + 精选上游补丁 `stacks/dsv411214/patches-extra/0136–0162` + CUDA `STREAM_SEARCH`（镜像 `08b9b16b7195`），
+  MiaAI-Lab v1.6.1 (`1035d447`) + 精选补丁 `stacks/dsv411214/patches-extra/`（`0136–0185` 来自上游 PR，`0190/0191` 是本地补丁）+ CUDA `STREAM_SEARCH`（镜像 `20b187c81cd9`），
   `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` (EXL3 `mul1`, 2.92 bpw, ~199 GiB) +
   1214 专属 Engram 双表 (~189 GiB 原始 → 按 rank 打包各 ~94 GiB，`io_uring` + `O_DIRECT` + 25 ms NVMe keepalive，`ENGRAM_CACHE=1468000` + `ENGRAM_X8=1` + `PREFETCH_LATE=1`)，
-  上游 `ashhart/TensorFold @ 83b5b7f1` + 155 个补丁（`0001–0135` + `0136–0162`）+ CUDA `stream_search.cu`（`3.31–3.50×` 替换 Triton `_stream_rb2`），
+  上游 `ashhart/TensorFold @ 83b5b7f1` + 164 个补丁（`0001–0135` + `patches-extra/` 30 个）+ CUDA `stream_search.cu`（`3.31–3.50×` 替换 Triton `_stream_rb2`），
   `CONTEXT=1048576`（原生 1M），`POOL_TOKENS=2097152`（2M 共享 FP8 MLA KV 池，`1,790 B/tok`，`3.50 GiB/rank`，其中 1.97 GiB 放在 spark-attic 借出的显示保留区；4 路同时跑时每路最多 512K），
   `PARALLEL=4`（`SESSION_SLOTS=1` + `SESSION_MARKS=1` + `SESSION_REWIND=1` + `SESSION_ASYNC=1` + `SESSION_DISK_FLOOR_GIB=8` + `SESSION_RAM_MIB=768` + 64 GiB NVMe `/sessions`），
   `PF_MOE_FP8=1` + `PF_MOE_BF16_Y=1` + `PF_ROUTER_TC=1` + `GM_AHEAD=1` + `PREFILL_OWE_ALONE=0`，`HEAD_SCREEN=4`（0-ULP 4-bit TC 影子 `lm_head` 筛选），
   `PREPARED_READERS=4` + `ADMIT_READERS=16`（常规冷启 `38.6 s`），`GRAPHS_MAX=48` + `PROGRAMS_MAX=128`，
-  `HYBRID_SPARK=1` + `LOOKUP_MIN=3` + `DSPARK_NARROW=0` + `DSPARK_FORCE_W=5` + `MHC_PROJ_MIN_ROWS=2` + `COEF_LATE=1` + `ROCE_CPU=18`（Cortex-X925 超大核）+ `ROCE_BLOCKS=8` + `L2PF_O_NO_IX=1` + `L2PF_PACE_GBPS=210` + `DENSE_PDL=1`，
-  `VISION=1` 且 `VISION_ON_WORKER=1` + `VISION_ADAPTIVE_TOKENS=1` + `VISION_EMBED_CACHE_MIB=512`（GPU vision/video sidecar `dsv41-vision` 跑在 S2 `192.168.200.102:18950` 经 200G CX7 通信，空闲 60s 自动卸载），`LOOP_GUARD=1` + `LOOP_GUARD_STOP=0`（close 模式）。
+  `HYBRID_SPARK=1` + `LOOKUP_MIN=3` + `DSPARK_NARROW=0` + `DSPARK_FORCE_W=5` + `MHC_PROJ_MIN_ROWS=2` + `COEF_LATE=1` + `ROCE_CPU=18`（Cortex-X925 超大核）+ `ROCE_BLOCKS=8` + `L2PF_PACE_GBPS=210` + `L2PF_{X,F,O}_MB=9/10.75/6` + `DENSE_PDL=1` + `GAP=1` + `L2PF_O_LATE=1` + `REINDEX_FIRST=1` + `BUS_PIECES=4`，prefill 另有 `PF_SEARCH_SPLIT=all` + `PF_MHC_STORES=1`，启动后把引擎其他线程移出主线程的核（`launch.sh`），
+  `VISION=1` 且 `VISION_ON_WORKER=1` + `VISION_ADAPTIVE_TOKENS=1` + `VISION_EMBED_CACHE_MIB=512`（GPU vision/video sidecar `dsv41-vision` 跑在 S2 `192.168.200.102:18950` 经 200G CX7 通信，空闲 60s 自动卸载），`LOOP_GUARD=1` + `LOOP_GUARD_STOP=0`（close 模式）+ `FOLD_LOOPS=1`（历史思考里的循环只进 prompt 一次）+ `THINK_TEMP=1`（思考模式忽略客户端 temperature），`MAX_TOKENS=65536`（请求没带 `max_tokens` 时的默认回复上限）。
 - 同时暴露 OpenAI (`/v1/chat/completions`, `/v1/responses`) 与 Anthropic (`/v1/messages`, 含 `thinking.type: "adaptive"`) 路由，监听 `100.97.87.120:8000`。
 
 ## Operating notes
 
 - 上游 recipe 目录位于 S1 `/home/admin/dsv41-1214-recipe/`，本地偏离仅放在 `stacks/dsv411214/local.sh`（同步至 `scripts/local.sh`）。
 - 生命周期统一走 `make run/stop/restart/status/logs/test STACK=dsv411214`（省略 `STACK=` 即操作主力栈）。`launch.sh` 会提前注入 `PATH="$HOME/.local/bin:$PATH"` 与 `HF_HUB_OFFLINE=1`（上游 `config.sh` 会还原调用者已有 `PATH`，单靠 `local.sh` 改 `PATH` 不生效）。
-- 重建镜像必须先跑 `stacks/dsv411214/build-image-local-git.sh`（经本地 `172.17.0.1:19418` 离线 SHA-256 校验 tarball + 清华 APT/PyPI + 复用既有 `0.17.0` `/opt/zig`），再以 `HF_HUB_OFFLINE=1` 跑上游 `prepare.sh`（`triton-ref-c4646171` 与 `triton-tools-c2ff5c72` 已预置在 S1 `~/.cache/dsv41-tensorfold/`）。
+- **移核**：`start.sh` 完成后，`launch.sh` 把两台上除主线程和 RoCE 线程以外的引擎线程移到其余 Cortex-X925 大核（5–9、15–17）。启动日志末尾应有两行 `engine thread … keeps CPU 19; moved N threads`；
+  没有就在 S1 上跑 `bash /home/admin/dsv411214-launch.sh unpin` 补做（不停服，随时可跑）。检查：`grep Cpus_allowed_list /proc/$(pgrep -x tensorfold-dsv4)/task/*/status` 里只应有一个线程是 `19`（S2 的进程名是 `tf-dsv41`）。
+- **`MAX_TOKENS` 只是默认值**：客户端自己写了 `max_tokens` 就按客户端的来。`LOOP_GUARD` 只在思考段没闭合时起作用，而且只触发一次，管不到答案段的循环。
+  日志里若再出现 `finish=length tokens=262144`，说明是客户端自己要的，要去改客户端。
+- **日志里看折叠和改温度**：`fold <id> turns=N bytes=M` = 折了几轮、去掉多少字节；`temperature <id> asked=X used=Y` = 客户端写的值和实际用的值。
+  循环占比用 `docker logs -t --since 48h dsv41-1214-exl3-tf 2>&1 | python3 -I loops.py` 统计（脚本在 [`benchmarks/dsv411214-rebuild-2026-12-30/`](../../benchmarks/dsv411214-rebuild-2026-12-30/README.md)，基线 10.4% 的请求）。
+  要关掉就在 `local.sh` 写 `FOLD_LOOPS=0` 或 `THINK_TEMP=0`，同步到 S1 后 `make restart`（约 90 s，不用重建镜像）。
+- **重建镜像**：S1 上的 recipe 目录 = 上游 v1.6.1 + `patches-extra/` + `stream-search/` + `recipe-scripts.diff`（对上游 `git apply`）。先 `make stop`，再在 S1 上以 `HF_HUB_OFFLINE=1` 跑 `scripts/prepare.sh`，最后 `make run`；镜像 tag 变了要同时改 `stack.env`。
+  Dockerfile 里写的是 `zig build -j4`，编译占停机的大半，下次可以调高。BuildKit 缓存被清掉时先跑 `stacks/dsv411214/build-image-local-git.sh`（经本地 `172.17.0.1:19418` 离线 SHA-256 校验 tarball + 清华 APT/PyPI + 复用既有 `0.17.0` `/opt/zig`），再跑 `prepare.sh`（`triton-ref-c4646171` 与 `triton-tools-c2ff5c72` 已预置在 S1 `~/.cache/dsv41-tensorfold/`）。
 - 节点常驻双层内存保护：上游 `scripts/memguard.sh`（2.0 GiB / 4 s，硬线 1 GiB）+ 本仓 `dgx-memwatch@dsv411214`（warn 3% ≈ 3.63 GiB / crit 2% ≈ 2.42 GiB × 10）。
 - ⚠️ 服务运行中绝不向 S1 拷大文件或构建镜像；重启或切栈前确认旧栈 `qwen38-watchdog` 保持禁用状态（`/home/admin/.qwen38-watchdog.disabled-20261219`）。
 - ⚠️ **改 `CONTEXT` / `POOL_TOKENS` / `PARALLEL` / `DRAFTS` 或重编镜像会让下次启动重跑 `prepare.sh`**（`prepared_state` 指纹变了）；v1.6.0+ 已支持双 rank 并行枚举 AOT，配置不变时配合 `PREPARED_READERS=4` 常规重启仅 **`38.6 s`**。
+- **回滚到上一版 `08b9b16b7195`**（镜像在两台上都还留着；步骤没有实际演练过）：`make stop` 后在 S1 上
+  1. 把 `/home/admin/dsv41-1214-recipe` 挪走，换成 `/home/admin/dsv41-1214-recipe-r3-backup-20261230` 的副本；
+  2. `cp -p` 备份旁边的 `….prepared` 到 `~/.local/state/dsv41-1214-tensorfold/prepared`，`….needs/*` 到 `~/.cache/dsv41-tensorfold/assets-DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-ctx1048576/`，并删掉那里的 `needs.stamp`；
+  3. 本仓 `local.sh` 换成备份里的 `scripts/local.sh`，`stack.env` 的 `STACK_IMAGE` 改回 `…08b9b16b7195`，再 `make run`、`make memwatch-install`。
 - **回滚原版 `v1.6.1`（`84df67098562`）**：S1 原目录备份于 `/home/admin/dsv41-1214-recipe-v161-stock-backup-20261228`，镜像仍保留在双机 Docker 中。
 - `local.sh` 要手动同步：先备份 S1 上的 `scripts/local.sh`，再 `scp stacks/dsv411214/local.sh` 过去。`make run` 的 preflight 会比对两边的 sha256，不一致就拒绝启动。
 
 ## History
+
+### 2026-12-30 17:12 — 重建镜像：折叠历史循环、思考模式忽略 `temperature`、7 个上游 PR（`20b187c81cd9`）
+
+- **结果**（旧 = 当天 14:46 起的版本，[报告与原始数据](../../benchmarks/dsv411214-rebuild-2026-12-30/README.md)）：
+  - **思考段循环**：历史里带 6 轮循环的合成对话，下一轮又循环的 8/24 → **0/24**（p=0.004）。生产上的收益要过几天看日志。
+  - **引擎**：每轮解码 −0.5% ~ −0.8%，冷 prompt −0.3% ~ +1.2%。上游全套报 +5.0% / +9.4%，但它的对照组没开我们早就在用的 `L2PF_X_MB=9`、`L2PF_PACE_GBPS`，prefill 的收益还靠两个和我们冲突的开关。**这条路已经基本挖完**。
+  - **输出**：关草稿的贪心回复 8/8 逐 token 相同；`make test` 全过。可用内存加载后 S1 8.6 / S2 9.5 GiB，压测期间最低 6.5 / 5.1 GiB，不低于之前两天的低点（5.4 / 4.8 GiB）。
+- **本地补丁 `0190`（`FOLD_LOOPS=1`）**：带工具的对话会把历史思考全部带回 prompt。以前某一轮的思考如果以逐字循环结尾，这段循环原样带回，下一轮照着接着循环。现在同一段文字只进 prompt 一次。
+  只处理以循环结尾的历史思考，折掉的部分至少 1,024 字节（周期不超过 32 字节的短循环是 256）；正文、工具参数、工具结果都不动。折叠结果只取决于那一轮的文字，所以前缀缓存照常命中（逐轮增长的对话每轮只重算新增部分）。
+- **本地补丁 `0191`（`THINK_TEMP=1`）**：思考模式下忽略请求里的 `temperature`，一律用服务端默认的 1.0。DeepSeek 官方 API 就是这么做的：思考模式不支持这个参数，传了不报错也不生效。低温会加重循环：旧版的小样本里 `temperature=0.6, top_p=0.95` 时 5/9 循环，不写时 1/12。`top_p` 和各种 penalty 仍按请求的来；关思考时 `temperature` 照常生效。
+- **上游 PR**：#365（`GAP`）、#374（`L2PF_O_LATE` + `REINDEX_FIRST`）、#375（`BUS_PIECES` + `BUS_LEAD_US`）、#376（`PF_SEARCH_SPLIT`）、#370（`PF_MHC_STORES`）、#381 的两个预取值（`L2PF_F_MB`、`L2PF_O_MB`）已启用。`L2PF_O_NO_IX=1` 与 `L2PF_O_LATE` 互斥，已删。
+  #369（`PF_W2_COMBINE`）、#371（`DRAFT_TOPK`）和 #376 的 `PF_ROUTER_SPLIT` 在镜像里但没开，原因写在 `local.sh` 第 15 节。
+- **上线**：17:12:37 停、17:29:51 恢复，**停机 17 min 14 s**。其中编译 11 min 41 s，拷镜像到 S2 和核对资产约 3 min 20 s，启动 1 min 47 s。`generate_assets.sh` 加了戳记，AOT 清单没变就跳过约 11 min 的枚举，这次要编译的核是 0 个。
+  引擎选项变了，NVMe 会话缓存换了新目录，升级前的旧对话第一次续接要整段重算。
+
+### 2026-12-30 14:46 — 按 35 h 生产日志做零重建调优：默认回复上限、移核、`L2PF_X_MB`
+
+- **依据**：S1 引擎 `done` 日志，12-28 23:27 → 12-30 10:40，7,840 条真实请求。请求时间里 decode 占 73.7%、prefill 24.2%、排队 2.2%；prompt token 95.3% 命中缓存；TTFT p50 0.69 / p90 5.96 s；引擎有 41% 的时间在忙，多数时候只有 1 条请求。
+- **`MAX_TOKENS` 262144 → 65536**：4 条回复陷入循环，写满默认上限才停，占生成 token 的 20.2%、请求时间的 11.0%，同期 94 条请求也被拖慢（约 133 ms/轮，平时约 43）。其中 3 条的思考段已被 `LOOP_GUARD` 闭合，答案段又循环。正常回复最长 29,426 tok。
+  重启前（14:14–14:45）又遇上一条：`loop=period:56`，写满 262,144 token，独占引擎 30 min。重启后启动日志为 `reply at most 1048575 tokens (65536 without max_tokens)`，`/v1/models` 的 `capabilities.limits.default_output_tokens` = 65536。
+- **移核**：`TF_TP_PLAN_PIN=auto` 把主线程钉在 CPU 19，之后创建的 Engram 读线程、NVMe keepalive 和 S1 的 HTTP 线程都继承了这个绑核，和忙等的主线程抢 CPU。改成启动后移到其余大核。
+  不停服 ABBA 交错实测（35.1K 上下文、1 条流、36 个时段）：主线程每轮排队等 CPU 的时间 S1 0.250 → 0.004 ms、S2 0.215 → 0.002 ms，每轮被抢占从约 13 次降到 0.2 次；
+  **每轮耗时 −0.149 ± 0.035 ms（−0.45%，p=0.0004；只比相邻时段为 −0.11 ± 0.04）**，不到上游 PR #368 手工移核所报 −0.32 ~ −0.39 ms 的一半。下次重建镜像时可换成 #368 的引擎内版本。
+- **`L2PF_X_MB` 16 → 9**（上游 PR #364）：草稿数和接受数相同时，**每轮 −0.571 ± 0.040 ms（−1.75%）**（重启前后各测一组，n=26/41；另一组固定种子 −0.68 ± 0.06 ms），与上游 5 次启动所报的 −0.35 ~ −0.55 ms 一致。
+  但成本表重测后引擎每轮多写一点草稿（1.81 → 1.93），每 token 的净变化是 −0.3% ± 1.7%，测不出来，**不要引用成 tok/s 提升**。
+- **上线**：S1 旧配置备份为 `scripts/local.sh.bak-20261230-pre-maxtok`。等引擎空闲后 `make restart`，14:46:15 停、14:47:45 恢复，**停机 90 s**（含重测草稿成本 21.5 s）。空闲判定到停机之间刚进来 1 条请求（3.8 s，还没有输出），被切断。
+  两台的移核由 `launch.sh` 自动完成。加载后可用内存 S1 8.3 / S2 9.6 GiB。
+- **`make test`**：只有 `concurrent == solo` 没过（6/8），其余全过。同一配置单独连跑 3 遍得 8/8、7/8、6/8，和有没有生产请求混批无关，所以这项检查本身就会跳。12-28 的 8/8 只测过一次，不能证明 `0153` 修好了它。
+- **没解决的两个大头都在客户端**（同一份日志）：
+  - **改写历史**：966 次前缀断点花了 9,261 s，占 prefill 的 54%；全消掉可省 11.8% 的请求时间（TTFT p90 5.96 → 2.27 s），见 [ROADMAP #11](../../docs/ROADMAP.md)。
+  - **思考段循环**：760 条回复（9.8%）触发 `LOOP_GUARD` 后正常结束，decode 比同等长度的正常回复多花 8,639 s，占请求时间的 12.3%。`LOOP_GUARD` 要等同一段文字重复满 1,024 token 才触发（`long_loop.zig` 的 `min_repeat`，写死，改它要重建镜像）。
+    循环会自我延续：客户端把整条回复连同循环的思考带回历史（历史增长量对回复长度的回归斜率 0.96，707 轮里只有 10 轮明显裁过），下一轮再循环的概率是 78%，正常轮之后只有 2.4%；
+    上下文长度相同时也是 80% 对 3%。最长连续 35 轮。32K 以下的请求从不循环，128K 以上有 30%。
+    没有更早的日志可比，不能判断根源是模型本身、量化还是 12-28 的补丁。当天 17:12 起改由服务端折叠（见上一节），后续见 [ROADMAP #12](../../docs/ROADMAP.md)。
+- 方法与原始数据：[`benchmarks/dsv411214-2026-12-30/`](../../benchmarks/dsv411214-2026-12-30/README.md)。
 
 ### 2026-12-28 23:25 — 第三轮（第二档）调优：合入 11 个补丁（`0152–0162`）+ CUDA `STREAM_SEARCH` + `ENGRAM_X8`
 

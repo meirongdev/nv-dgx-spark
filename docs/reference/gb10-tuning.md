@@ -1,6 +1,6 @@
 # GB10 主机级调优：实测结论与不要动的东西
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-30
 > Status: 生效事实
 > 当前状态：**GPU 时钟上限 2,200 MHz 在两台机器上均已启用并持久化**（2026-11-15 重装，`make clock-cap-install`，带 `dsv41` 真实生成验证：rank0 均值 2175 / rank1 2186 MHz）。
 > 第二根 QSFP 线与 CX7 双轨提速已实测否决（零效应，见 §6）。
@@ -83,7 +83,9 @@ make clock-cap-uninstall  # 移除单元并解锁（两台一起）
 
 - **CPU governor = `performance`**（20 policy，2.808 GHz）：切 `powersave` 几乎不省电。
 - **200G 链路 MTU 9000 / RoCE `active_mtu=4096`**（`= max_mtu`）。
-- **NUMA 单节点**（10× Cortex-X925 + 10× A725），无绑核/interleave 空间。
+- **NUMA 单节点**（10× Cortex-X925 + 10× A725），无 interleave 空间。
+- **绑核要检查继承**：引擎把主线程钉到一个核之后，由它再创建的线程会继承同一个绑核，和忙等的主线程抢 CPU。`dsv411214` 实测两台的主线程每轮各白等 0.2–0.25 ms，把其他线程移开后每轮快 0.11–0.15 ms（0.3–0.45%）。
+  检查：`grep Cpus_allowed_list /proc/<pid>/task/*/status` 看有没有多个线程挤在同一个核，再看主线程 `/proc/<pid>/task/<tid>/schedstat` 第 2 列（排队等 CPU 的纳秒数）是否一直涨。做法见 [dsv411214 notes](../../stacks/dsv411214/notes.md)。
 - **swap 保持关闭**：开 swap 导致硬锁必须物理重启。
 - **THP 保持 `madvise`**：~100 GB 由驱动管理，改 `always` 易触发 compaction 停顿。
 - **不要开 `irqbalance`**（现状 inactive）：mlx5 驱动自带亲和，big.LITTLE 上开启可能把中断挪到小核。

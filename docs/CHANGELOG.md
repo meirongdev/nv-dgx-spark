@@ -1,11 +1,13 @@
 # DGX Spark Changelog
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > 重大基础设施变更与主力栈演进，一条一行，按时间倒序。
 > 还剩什么没做见 [ROADMAP.md](ROADMAP.md)；当前架构与栈表见 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [reference/stacks.md](reference/stacks.md)。
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | **`dsv411214` 重建镜像（`20b187c81cd9`）**：历史思考里的逐字循环只进 prompt 一次（合成对话再循环 8/24 → 0/24）；思考模式忽略客户端 `temperature`；合入 7 个上游 PR，每轮 −0.5% ~ −0.8%；停机 17 min（[notes](../stacks/dsv411214/notes.md) · [基准](../benchmarks/dsv411214-rebuild-2026-12-30/README.md)） |
+| 2026-12-30 | **`dsv411214` 按 35 h 生产日志做零重建调优**：默认回复上限 262144 → 65536（4 条循环回复曾占 11% 请求时间）；引擎其他线程移出主线程的核（每轮 −0.15 ms）；`L2PF_X_MB` 16 → 9（每轮约 −0.5 ms）；停机 90 s（[notes](../stacks/dsv411214/notes.md) · [基准](../benchmarks/dsv411214-2026-12-30/README.md)） |
 | 2026-12-28 | **`dsv411214` 三轮深度调优（v1.6.1+ `0136–0162` + `STREAM_SEARCH` / `08b9b16b7195`）**：冷启 `144.5→38.6 s`、32K/128K 冷 prefill `3,488 / 3,393 tok/s`（+23–26%）、JsonCopy +22.5%、C=1 `61.0` / C=4 峰 `136.7 tok/s`、`make test` 8/8 全过，清 ~200 GiB（[notes](../stacks/dsv411214/notes.md)） |
 | 2026-12-19 | **S1 加 nginx 请求缓冲入口 `:8001`**：TensorFold 读体时限 30 s + size/64 KiB/s，DERP 慢上传致长会话 400；经入口 600 KB @ 10 KB/s 实测 200，`:8000` 不动、不停服（[gotchas #11](reference/gotchas.md)） |
 | 2026-12-19 | **`dsv411214` KV 池 1.5M → 2M + 双机升容器运行时**：4 并发每路 512K（1.97 GiB 放在保留区）；docker 29.6.2 / containerd 2.2.5 / toolkit 1.20.3 两台对齐；改池触发 AOT 重新枚举，停机 26.6 min（[notes](../stacks/dsv411214/notes.md)） |

@@ -1,6 +1,6 @@
 # 吞吐测量方法学（报 tok/s 之前先读）
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-30
 > Status: 生效事实
 > 压测脚本索引见 [`benchmarks/README.md`](../../benchmarks/README.md)；局部约束见 [`benchmarks/AGENTS.md`](../../benchmarks/AGENTS.md)。
 > **本页前三个陷阱都曾在本仓库文档里产出过错误数字**——"~56 tok/s" 和 "6 路聚合 ~50" 都是测法 artifact，不是真实性能。
@@ -60,6 +60,10 @@
 - **GB10 单次 decode 噪声地板 = 4.6%**（[gb10-tuning.md](gb10-tuning.md) §2）：任何 `n ≤ 3` 的 decode 对比都无法区分噪声，不重启引擎的 A/B 用交错配对。
 - **需要重启引擎的旋钮**：范本见 [`benchmarks/mtp-k-sweep-2026-09-03/`](../../benchmarks/mtp-k-sweep-2026-09-03/README.md)（`mtp_arm.py`），无法物理交错时以实测 `tok/step` 为承重判据。
 - **在线观察接受率**：`curl -s localhost:8000/metrics | grep spec_decode`，请求前后快照做差（`benchmarks/bench-full-2026-08-05/accept_diff.py`）。
+- **要分辨 1% 级的差别**：不比 tok/s，比每轮毫秒数（引擎日志的 `decode / rounds`），并用回归校正每轮草稿数和接受数。`dsv411214` 上单条 128 tok 回复的残差约 0.15 ms（0.5%），几十条就能分辨 0.5%，而且可以不停服交错跑（[`benchmarks/dsv411214-2026-12-30/`](../../benchmarks/dsv411214-2026-12-30/README.md) 的 `ab.py`）。
+- **`dsv411214` 的同种子回复不能跨重启配对**：草稿决策一变，同种子的回复就变（开、关草稿 0/8 一致），而改旋钮后重启可能重测草稿成本表。文本不同不代表输出被改坏。
+- **`dsv411214` 思考开着时 `temperature=0` 不是贪心**（2026-12-30 起服务端忽略它，按 1.0 采样）。要可复现就关思考，或者固定 `seed` 并在请求里加 `"draft": false`。
+- **重启后先等几分钟再测**：`dsv411214` 刚启动两分钟时每轮比稳定后慢约 3–4%。
 
 ---
 

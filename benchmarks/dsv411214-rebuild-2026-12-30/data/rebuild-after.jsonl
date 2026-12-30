@@ -1,0 +1,13 @@
+{"g": "warm", "k": 0, "id": "chatcmpl-4de7b10d489004994a7645b250e4b36d", "prompt": 7, "cached": 0, "tokens": 8, "rounds": 7, "ttft": 0.113, "decode": 0.145, "sha": "94e3302acdb5", "clean": true}
+{"g": "short", "k": 0, "id": "chatcmpl-3cee11a86f26a90ebe2c7fe59c84f9b2", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.148, "decode": 2.518, "sha": "271379ac4d71", "clean": true}
+{"g": "short", "k": 1, "id": "chatcmpl-46a443f7d5ea734edcb6a3b5f43614c8", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.148, "decode": 2.544, "sha": "f5d78742ddf8", "clean": true}
+{"g": "short", "k": 2, "id": "chatcmpl-99800b73089a5aeb6ddde54b09fdb997", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.148, "decode": 2.534, "sha": "b49fb91ca86f", "clean": true}
+{"g": "short", "k": 3, "id": "chatcmpl-ff8a694866acc978c9c66c1b7fe114d3", "prompt": 15, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.149, "decode": 2.516, "sha": "f1e6081e587a", "clean": true}
+{"g": "short", "k": 4, "id": "chatcmpl-3a384daeb19d2ae67ccfd968ea2856a3", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.152, "decode": 2.529, "sha": "c8c8bc19c974", "clean": true}
+{"g": "short", "k": 5, "id": "chatcmpl-7758556f44ab73bb49ce4c1d52458d6e", "prompt": 16, "cached": 0, "tokens": 120, "rounds": 119, "ttft": 0.154, "decode": 2.523, "sha": "b8a455fbf3d2", "clean": true}
+{"g": "long", "k": "32k", "id": "chatcmpl-c6e874e51e94820c170927f116a0cab5", "prompt": 33978, "cached": 0, "tokens": 64, "rounds": 63, "ttft": 11.607, "decode": 1.364, "sha": "34addd7b0df5", "clean": true}
+{"g": "long", "k": "96k", "id": "chatcmpl-5fa37911f96e570c042c92c912ec9d9c", "prompt": 102841, "cached": 32944, "tokens": 64, "rounds": 63, "ttft": 23.749, "decode": 1.616, "sha": "23f858c87c73", "clean": true}
+{"g": "cold", "k": "32k", "id": "chatcmpl-6cf15dd4c44b15ba5cc0b116eae470dd", "prompt": 33973, "cached": 0, "tokens": 1, "rounds": 0, "ttft": 11.505, "decode": 0.0, "sha": "d96726583534", "clean": true}
+{"g": "cold", "k": "96k", "id": "chatcmpl-304baa83184bcf5aa68516d2f2491f9f", "prompt": 102836, "cached": 32944, "tokens": 1, "rounds": 0, "ttft": 23.715, "decode": 0.0, "sha": "9f14025af006", "clean": true}
+{"g": "cold", "k": "32k", "id": "chatcmpl-5754f6b9bcc12f73e2d8b7ad0d4371b5", "prompt": 33973, "cached": 0, "tokens": 1, "rounds": 0, "ttft": 11.516, "decode": 0.0, "sha": "d96726583534", "clean": true}
+{"g": "cold", "k": "96k", "id": "chatcmpl-83b53d8431217eb8b6f659826e2b2b7c", "prompt": 102836, "cached": 32944, "tokens": 1, "rounds": 0, "ttft": 23.985, "decode": 0.0, "sha": "9f14025af006", "clean": true}

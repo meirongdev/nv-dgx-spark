@@ -16,7 +16,7 @@
 
 ## 2. 现役与回滚栈操作陷阱
 
-- **`dsv411214`（主力）**：上游 MiaAI-Lab v1.6.1 + `patches-extra/0136–0162` + `stream-search/`（镜像 `08b9b16b7195`）在 S1 `/home/admin/dsv41-1214-recipe`，本地偏离收于 `stacks/dsv411214/local.sh`；原 v1.6.1 与 R2 备份于 S1 `~/dsv41-1214-recipe-*-backup-20261228`；`dsv41`（1017）留作回滚。
+- **`dsv411214`（主力）**：上游 MiaAI-Lab v1.6.1 + `patches-extra/`（`0136–0191` 精选）+ `stream-search/` + `recipe-scripts.diff`（镜像 `20b187c81cd9`）在 S1 `/home/admin/dsv41-1214-recipe`，参数收于 `stacks/dsv411214/local.sh`；历次备份在 S1 `~/dsv41-1214-recipe-*-backup-*`；`dsv41`（1017）留作回滚。
 - **`glm53`**：只走 `make run STACK=glm53`（裸跑上游 `start.sh` 缺 `SKIP_BUILD=1` 会在 S1 触发构建 OOM）；余量仅 1.8–2.0%，默认阈值看门狗拒装。
 - **`hibrid48tp2` / `hibrid48tp2v52`**：共用容器名互斥；`run.sh` 等两机均 ≥100 GB 可用才建容器。
 - **`hibrid48`**：依赖 S2 `vm.compaction_proactiveness=0`，空载余量 ~2.4%（看门狗阈值 3/1%）。
