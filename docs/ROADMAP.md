@@ -19,7 +19,7 @@
 | 8 | **`scripts/mem-floor.sh` 去硬编码** | 脚本仍写死已删栈名 `MODEL=qwen38-flash-next`；下次调内存旋钮前改为从 `stacks/PRIMARY` 读取或接收参数（[scripts/README.md](../scripts/README.md)） |
 | 9 | **DGX OS 7.5 → 7.6（内核 7.0 / 驱动 580.196.07，约 540 个包）** | 不为性能（引擎 CUDA/NCCL 在镜像里），为安全修复。要重启而且没有 BMC，等有人在机房再做；必须带 `kho=off`，装完重新验证 spark-attic，顺便对齐宿主 `libnccl2`（[SOP](runbooks/host-maintenance.md)） |
 | 10 | **Mac/homelab → S1 打通 Tailscale 直连** | S1 是硬 NAT（`MappingVariesByDestIP: true`、无 PortMapping、无 IPv6），远端常年走 DERP(hkg)，上传 8–120 KB/s。`:8001` 已兜住 400，提速需实验室网络给 S1 开 IPv6 或转发 UDP 41641 |
-| 11 | **客户端改写历史导致整段重算** | 35 h 日志里 966 次前缀断点占 prefill 时间 54%；全消掉可省 11.8% 请求时间，TTFT p90 6.0 → 2.3 s。流量来自 `10.99.0.3`，约每 8 轮改一次旧消息（推断是裁剪工具结果）。下一步：找到该客户端，改成攒批裁剪或关掉（[notes](../stacks/dsv411214/notes.md)） |
+| 11 | **客户端改写历史导致整段重算** | 35 h 日志里 966 次前缀断点占 prefill 时间 54%；全消掉可省 11.8% 请求时间（客户端能避免的约 7–11%），TTFT p90 6.0 → 2.3 s。来自 `10.99.0.3` = cnlink 设备「1号主机」，约每 8 轮改一次旧消息（推断是裁剪工具结果）；上下文 30K–250K 每轮解码耗时不变，裁剪不提速。下一步：请该机使用者关掉裁剪或调高上下文上限（[notes](../stacks/dsv411214/notes.md)） |
 | 12 | **长会话里思考段连续循环：核对服务端修复的实际效果** | 12-30 起历史里的循环只进 prompt 一次，合成对话再循环 8/24 → 0/24。下一步：攒 2–3 天生产日志跑 `loops.py`，对比基线（10.4% 请求触发，循环后 78.5% 再循环，正常轮后 2.3%）；仍高再调低触发阈值 1,024 token（[notes](../stacks/dsv411214/notes.md)） |
 
 ### 已知问题（不阻塞，长期留意）
