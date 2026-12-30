@@ -240,7 +240,7 @@ smartctl-exporter-logs:
 # 本文件一个字都不用改。契约见 stacks/README.md。
 #
 #   make run                      # 起当前主力栈(stacks/PRIMARY)
-#   make run    STACK=glm53       # 起指定栈
+#   make run    STACK=dsv41       # 起指定栈
 #   make logs   STACK=qwen38fn WORKER=1
 #   make stacks                   # 注册表一览
 #   make switch TO=qwen38fn       # 换主力栈(含验收)

@@ -24,7 +24,7 @@
   ⚠️ It needs its **own** watchdog: `make memwatch STACK=hibrid48`, and the stock
   thresholds are **too high for this stack** (it idles at ~2.4% available by
   design) — run it with `WATCH_WARN_PCT=3 WATCH_CRIT_PCT=1`, or it fires at boot
-  exactly the way `glm53` does at the default crit=5%.
+  (the default is crit=5%).
   ⚠️ `vm.compaction_proactiveness=0` must stay set on S2 (persisted in
   `/etc/sysctl.d/99-myllmbox-compaction.conf` by the recipe's `tune-host.sh`);
   upstream measured ~10% throughput loss without it. `stacks/hibrid48/preflight.sh`
@@ -38,8 +38,8 @@
 ⚠️ **Never restart a single rank of a TP=2 stack** — it leaves the survivor hung
 in collectives while `/health` and `/v1/models` still return 200. This is a
 property of TP=2, not of any one engine, and `make restart` is the only safe
-path. Gotcha #1 in `docs/reference/gotchas.md`. **It applies to the primary again**
-(`hibrid48tp2`, since 2026-09-30) as well as to `glm53`.
+path. Gotcha #1 in `docs/reference/gotchas.md`. **It applies to every TP=2 stack**,
+the current primary included.
 
 ## History
 

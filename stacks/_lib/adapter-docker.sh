@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ============================================================
-# 运行时适配器:docker(glm53 / qwen38un / qwen38)
+# 运行时适配器:docker
 #
-# 三个 docker 栈的形态并不相同 —— 一个跑上游编排器(glm53 的 start.sh)、
-# 一个跑我们的包装脚本(qwen38un 的 launch.sh)、一个是裸 docker run(qwen38)。
+# 各 docker 栈的形态并不相同 —— 多数跑我们的包装脚本(launch.sh,里面再调上游的
+# start.sh / run.sh),也有裸 docker run 的(qwen38)。
 # 差异全部用 stack.env 的三个变量表达,适配器本身不认识任何一个栈:
 #   STACK_START_CMD / STACK_STOP_CMD / STACK_STATUS_CMD
 #
@@ -49,7 +49,7 @@ adapter_stop(){
 }
 
 adapter_restart(){
-  # ⚠️ 双节点 docker 栈(glm53)同样绝不单独重建一个 rank —— 这是 TP=2 的
+  # ⚠️ 双节点 docker 栈同样绝不单独重建一个 rank —— 这是 TP=2 的
   #    固有性质,与引擎和运行时都无关(gotcha #1)。STACK_STOP_CMD 成对停。
   adapter_stop; sleep 3; adapter_start
 }

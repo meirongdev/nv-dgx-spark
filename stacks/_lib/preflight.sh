@@ -4,7 +4,7 @@
 #
 # 解决的是一个 O(n²) 问题:在此之前,每加一个栈,都要去**改其它每一个栈的
 # preflight**,把新栈加进互斥名单。五个栈的时候已经是四份手写的 ssh 链条,
-# 彼此还不一致(qwen38fn 只查 v4flash + qwen38,漏了 glm53)。
+# 彼此还不一致(qwen38fn 那份就漏了一个栈)。
 #
 # 现在互斥是**遍历注册表**得出的:新栈一落地,所有既有栈自动开始检查它,
 # 一行既有代码都不用改。
@@ -12,7 +12,7 @@
 # 两段:
 #   1. 互斥(gotcha #2:两个栈抢同一份 GPU 内存 → 整机 OOM,而这两台没有 BMC)
 #   2. 资产就位(权重分片数 / 镜像),由 stack.env 的字段驱动
-# 栈自己还可以放一个 stacks/<id>/preflight.sh 做额外闸门(如 glm53 的主机内存)。
+# 栈自己还可以放一个 stacks/<id>/preflight.sh 做额外闸门(如 hibrid48tp2 的双机前提)。
 #
 # ⚠️ 批量探测:每台 docker 宿主机**一次** docker ps。
 #    不是为了好看 —— 旧版每栈一条 ssh,走 DERP 中继时 preflight 本身要跑十几秒。
@@ -108,7 +108,7 @@ preflight_run(){
   echo "=== preflight: $target ==="
   preflight_exclusive "$target" || return 1
   preflight_assets || return 1
-  # 栈自己的额外闸门(可选)。glm53 的主机内存闸门就住在这里。
+  # 栈自己的额外闸门(可选)。
   if [ -x "$STACK_SELF_DIR/preflight.sh" ]; then
     echo "  --- stacks/$target/preflight.sh ---"
     ( . "$STACK_SELF_DIR/preflight.sh" ) || return 1

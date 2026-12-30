@@ -52,7 +52,7 @@ set -u
 # 现在只读 stacks/<id>/stack.env(不给 id 就是 stacks/PRIMARY)。
 #
 #   scripts/mem-watch.sh                 # 守当前主力栈
-#   scripts/mem-watch.sh --once glm53    # 只看 glm53 那套节点的 available%
+#   scripts/mem-watch.sh --once dsv41    # 只看 dsv41 那套节点的 available%
 #
 # 所有 WATCH_* 环境变量仍然优先于注册表 —— 回归测试(test-mem-watch.sh)靠这条打桩。
 MW_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,7 +93,7 @@ LOGFILE="${WATCH_LOG:-${TMPDIR:-/tmp}/${STACK}-memwatch.log}"
 NOTIFY="${WATCH_NOTIFY:-0}"
 
 # --- docker 形态的"拆机"动作 -------------------------------------------------
-# 新增于 2026-09-19。起因:GLM-5.3-Flash EXL3 按上游配方跑在 **docker** 上,不在
+# 新增于 2026-09-19。起因:当天换上的主力栈跑在 **docker** 上,不在
 # k3s 里,而在此之前本脚本唯一的动作是 `kubectl scale` —— 对 docker 栈它会
 # **巡检照跑、日志照记、真要动手时什么也没停**。这正是本仓库最贵的那一类 bug:
 # 防线看起来在,实际是哑的。而这两台**没有 BMC**,整机 OOM 要有人到机器跟前。

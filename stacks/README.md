@@ -35,8 +35,8 @@ stacks/
 
 ### 1. 建目录,写 `stack.env`
 
-抄一份形态最接近的:单节点 docker 看 `qwen38un/`,跑上游双机 recipe(TP=2)的看 `dsv41/`
-或 `glm53/`,包第三方编排器的看 `fndgx/`。
+抄一份形态最接近的:单节点 docker 看 `qwen38un/`,跑上游双机 recipe(TP=2)的看 `dsv41/`,
+包第三方编排器的看 `fndgx/`。
 
 必填六项(缺任何一项,所有工具都会**拒绝启动**而不是带着半个身份跑):
 
@@ -59,7 +59,7 @@ stacks/
 之后,全表互斥就过宽了:整台 S2 空着,却没有任何栈能在上面起来。2026-09-20 改成
 按节点判,于是 S1 的 qwen38un 和 S2 的 fndgx 可以并跑。
 
-⚠️ **TP=2 栈必须把 rank1 那台也写进去。** 只写 `STACK_HEAD` 的话,`glm53`
+⚠️ **TP=2 栈必须把 rank1 那台也写进去。** 只写 `STACK_HEAD` 的话,`dsv41`
 (head=S1)会被判成与「S2 上的单机栈」无关 —— 然后两者在 S2 上抢同一块 GPU,
 OOM 掉一台**没有 BMC** 的机器(gotcha #2)。`stack-check` 会核对
 `STACK_GPU_NODES` 的个数与 `STACK_NODES` 相符,`scripts/test-preflight.sh`
@@ -95,7 +95,7 @@ OOM 掉一台**没有 BMC** 的机器(gotcha #2)。`stack-check` 会核对
 |---|---|
 | `launch.sh` | 启动要定制环境变量。⚠️ 定制**必须固定在脚本里**,不要穿 make→ssh→tmux→bash 四层引号 —— 带空格的变量会在中途断掉,而失败信息完全不提这件事(2026-09-19 实测) |
 | `test.sh` | 冒烟测试。身份由 stackctl 注入(`MODEL`/`URL`/`THINK_OFF`/`COT_FIELD`),**脚本里不要写死** |
-| `preflight.sh` | 本栈专属闸门(如 glm53 的主机内存),非 0 退出即拦住起栈 |
+| `preflight.sh` | 本栈专属闸门(如 hibrid48tp2 的双机前提),非 0 退出即拦住起栈 |
 | `Makefile.mk` | 本栈专属的 make 目标,主 Makefile 自动 `-include` |
 
 ### 3. 验收

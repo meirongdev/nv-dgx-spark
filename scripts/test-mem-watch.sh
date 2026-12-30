@@ -129,8 +129,8 @@ cfg(){ env -u MEMWATCH_LIB_ONLY -u WATCH_NODES -u WATCH_STACK \
 
 PRIMARY_ID="$(cat "$HERE/../stacks/PRIMARY" | tr -d '[:space:]')"
 check "不带参数时守的是 stacks/PRIMARY" "$PRIMARY_ID" "$(cfg '' STACK)"
-check "指定栈时跟着走(glm53)" "glm53" "$(cfg glm53 STACK)"
-check "docker 栈推导出停机命令" "./start.sh stop" "$(cfg glm53 DOCKER_STOP)"
+check "指定栈时跟着走(dsv41)" "dsv41" "$(cfg dsv41 STACK)"
+check "docker 栈推导出停机命令" "./stop.sh" "$(cfg dsv41 DOCKER_STOP)"
 
 # ★ 对**每一个**注册的栈都验一遍「真要动手时动得了」。新加的栈自动进这个循环 ——
 #   不用改这个文件,而漏填停机动作会在这里当场响,不是等到整机 OOM 那天。

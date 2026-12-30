@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Qwen3.8-27B-Uncensored NVFP4 + SGLang + DFlash2 —— 与 benchmarks/glm53-2026-09-19/
-# 的同名脚本**同一套方法**,只换了模型名和思考 kwarg,好让两个栈的数字直接可比。
+# Qwen3.8-27B-Uncensored NVFP4 + SGLang + DFlash2 —— 与同日 GLM-5.3-Flash
+# 基准的脚本(已删,见 git 历史)**同一套方法**,只换了模型名和思考 kwarg,好让两个栈的数字直接可比。
 #
 # ⚠️ 本栈的思考语义(第五套,与前四个栈都不同):
 #     kwarg      chat_template_kwargs {"enable_thinking": false}   ← 可以关

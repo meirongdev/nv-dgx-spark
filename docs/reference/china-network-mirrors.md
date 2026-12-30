@@ -1,6 +1,6 @@
 # 中国大陆网络：镜像、权重下载与代理避坑
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-30
 > Status: 生效事实
 > 两台 DGX Spark 位于中国大陆，绝大多数境外镜像仓库与 Hugging Face 不可达或极慢。本文汇总已验证通道与实测失效路径。
 
@@ -39,12 +39,12 @@ docker tag  docker.m.daocloud.io/lmsysorg/sglang:v0.5.12  lmsysorg/sglang:v0.5.1
 | 源 | 实测结果（2026-09-19 / 11-14） |
 |---|---|
 | `ghcr.m.daocloud.io` | ❌ 白名单拒绝 |
-| **`ghcr.nju.edu.cn`** | ✅ 可用（实测 20.9 GB `miaai-lab/glm-5.3-flash-...` 两台并行拉通） |
+| **`ghcr.nju.edu.cn`** | ✅ 可用（实测 20.9 GB 的镜像两台并行拉通） |
 | **`nvcr.nju.edu.cn`** | ✅ 可用（实测拉 `nvcr.io/nvidia/pytorch:26.07-py3`） |
 | `ghcr.dockerproxy.net` / `ghcr.chenby.cn` / `ghcr.geekery.cn` | ❌ curl 000 |
 | `ghcr.io` 直连 | ❌ 节点侧 401/不可用（**控制机 Mac 可直连**） |
 
-⚠️ **换非官方镜像源必须核验字节一致性**：从控制机直连官方 registry 读取 manifest 的 config blob 摘要，与节点上 `docker image inspect --format '{{.Id}}'` 比对（例如 `glm53` 核得 `ef9f5013…`、`pytorch:26.07-py3` 核得 `15b8de8b…` 均逐字节一致）。`docker save | … import` 会重打包改变摘要，不适用于此比对。
+⚠️ **换非官方镜像源必须核验字节一致性**：从控制机直连官方 registry 读取 manifest 的 config blob 摘要，与节点上 `docker image inspect --format '{{.Id}}'` 比对（例如 `pytorch:26.07-py3` 核得 `15b8de8b…`，逐字节一致）。`docker save | … import` 会重打包改变摘要，不适用于此比对。
 
 ## 模型权重：ModelScope + HF manifest 校验
 

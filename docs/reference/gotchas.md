@@ -1,6 +1,6 @@
 # 踩坑合集（Known Gotchas）
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > Status: 生效事实
 > 每一条都是在这套双机集群上真实付出停机或错结论代价换来的。排障前先扫目录。
 
@@ -26,7 +26,7 @@
 
 **重启或删除 TP=2 栈的其中一个 rank，存活方会永久卡在 collective 里不退出**：容器保持运行、`/health` 与 `/v1/models` **照常返回 200**，但每一次真实生成都超时（2026-08-13 实测）。
 
-任何单 rank 事件都会触发：单节点 OOM、CUDA 异常、单台重启、误手 `docker rm`。适用于当前所有跨两台节点的 TP=2 栈（`dsv41`、`glm53`、`hibrid48tp2`、`hibrid48tp2v52`）。
+任何单 rank 事件都会触发：单节点 OOM、CUDA 异常、单台重启、误手 `docker rm`。适用于当前所有跨两台节点的 TP=2 栈（`dsv411214`、`dsv41`、`hibrid48tp2`、`hibrid48tp2v52`）。
 
 **正确做法：永远用 `make restart [STACK=<id>]` 成对移动两个 rank。**
 
@@ -111,11 +111,11 @@ Ansible Jinja2 会吞掉 `{{.Names}}` 并报 `Syntax error in template`。透过
 
 ### 9.1 CoT 字段差异
 
-`/v1/chat/completions` 的 CoT 字段取决于引擎与 reasoning parser（如 `dsv41` / `qwen38un` / `qwen38` 在 `reasoning_content`，而 `hibrid48*` / `glm53` 在 `reasoning`；实时清单见 [clients.md](clients.md)）。同一模型换引擎构建 CoT 字段也可能变。稳妥读法：`msg.get("reasoning") or msg.get("reasoning_content") or ""`；`/v1/responses` 统一走 `type:"reasoning"` 输出项。
+`/v1/chat/completions` 的 CoT 字段取决于引擎与 reasoning parser（如 `dsv41` / `qwen38un` / `qwen38` 在 `reasoning_content`，而 `hibrid48*` 在 `reasoning`；实时清单见 [clients.md](clients.md)）。同一模型换引擎构建 CoT 字段也可能变。稳妥读法：`msg.get("reasoning") or msg.get("reasoning_content") or ""`；`/v1/responses` 统一走 `type:"reasoning"` 输出项。
 
 ### 9.2 关思考 kwarg 差异
 
-不同栈分别用 `chat_template_kwargs.enable_thinking`、`thinking` 或 `reasoning_effort`（甚至关不掉，如 `glm53` 最低 `low`）。写错名服务端通常直接 200 忽略。以 `make info STACK=<id>` 或 `STACK_THINK_OFF` 为准。
+不同栈分别用 `chat_template_kwargs.enable_thinking`、`thinking` 或 `reasoning_effort`（有的模型关不掉，只能给最低档）。写错名服务端通常直接 200 忽略。以 `make info STACK=<id>` 或 `STACK_THINK_OFF` 为准。
 
 ### 9.3 写跨栈工具的五条硬规则
 

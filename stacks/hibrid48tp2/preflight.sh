@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # hibrid48tp2 的专属闸门(通用 preflight 之后跑,非 0 退出则起栈失败)。
-# 通用层已查:两台的权重 28 分片 / 两台的镜像 / 节点互斥(qwen38un、hibrid48、glm53…)。
+# 通用层已查:两台的权重 28 分片 / 两台的镜像 / 节点互斥(qwen38un、hibrid48…)。
 # 这里只查"双机 kit 才有"的前提 —— 前三条拦,后两条只警告。
 #
 # 钩子契约:被 preflight_run 在子 shell 里 source,STACK_* 已加载,sshx 可用。

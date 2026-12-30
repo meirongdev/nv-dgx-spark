@@ -15,7 +15,7 @@
 #   load_stack qwen38un          # 把 STACK_* 注入当前 shell
 #   primary_stack                # 打印当前主力栈 id
 #   stack_ids / stack_ids_active # 枚举注册表
-#   stack_field glm53 STACK_PORT # 只取一个字段(子 shell,不污染环境)
+#   stack_field dsv41 STACK_PORT # 只取一个字段(子 shell,不污染环境)
 # ============================================================
 set -uo pipefail
 

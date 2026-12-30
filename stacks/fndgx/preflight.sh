@@ -34,7 +34,7 @@ fi
 
 # --- 3. 主机内存够不够**起得来** ----------------------------------------------
 # GPU_MEM 是总内存的一个比例,不够的话失败发生在 CUDA 层、启动三分钟之后,报的
-# 还是个看不出是内存问题的 ValueError(glm53 踩过同一个坑:S2 的 polkitd 涨到
+# 还是个看不出是内存问题的 ValueError(2026-09-19 踩过同一个坑:S2 的 polkitd 涨到
 # 6.27 GiB,只差 0.35 GiB,等了三分钟才知道)。
 #
 # ⚠️ 这条闸门守的是「能不能**启动**」。本栈已经在跑的时候,那 ~100 GiB 正被它
@@ -58,7 +58,7 @@ else
     || { echo "ABORT: $STACK_HEAD 可用内存不足以按 GPU_MEM=$gm 启动。"
          echo "       查大头: ssh $STACK_HEAD 'ps aux --sort=-rss | head -8'"
          echo "       (2026-09-20 起 S2 上不再有 k3s server —— 那约 1.0 GiB 已经还回来了)"
-         echo "       另见 glm53 那栈的 polkitd 膨胀,处理是 sudo systemctl restart polkit。"
+         echo "       常见原因是 polkitd 膨胀,处理是 sudo systemctl restart polkit。"
          rc=1; }
 fi
 

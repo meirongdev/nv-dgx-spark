@@ -143,4 +143,4 @@ echo "=== DONE $(date '+%F %T') ==="
 echo "main  : $MAIN_DEST  ($(du -sh "$MAIN_DEST" | cut -f1))"
 echo "draft : $DRAFT_SNAP  ($(du -sh "$DRAFT_SNAP" | cut -f1))"
 echo
-echo "下一步: make stop STACK=glm53 && make run STACK=qwen38un"
+echo "下一步: 先停掉占着 S1 的栈(make stop),再 make run STACK=qwen38un"

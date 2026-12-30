@@ -18,7 +18,7 @@
 - **当前主力 `dsv411214` 实测基线（2026-12-19，warm / 2,200 MHz / S1 localhost）**：[`benchmarks/dsv411214-2026-12-19/`](../../benchmarks/dsv411214-2026-12-19/README.md) —— `tools/bench.py`（`T=0`, 256 tok, thinking off）单流 `48.5–56.5`（中位 `54.9`，`multi x1` `55.7`）、C=2 `84.3`、C=4 聚合 `123.6–129.6`（中位 `125.3`）；800-tok `stream:false` 内容谱：散文 `53.2–55.6` / 代码 `75.5–84.6` / 结构化 `125.9–126.2` tok/s；冷 prefill 2K `2,394` / 8K `2,825` / 32K `2,997`（峰 `3,018`）tok/s；Needle 8K/32K/128K `3/3 PASS`（122.6K `2,688 tok/s`，45.6s）；全程双机 `MemAvailable` 最低 S1 `4.28` / S2 `3.80 GiB`；KV 实测 `1,790 B/tok`（2.62 GiB / 1.5M pool）。
 - **回滚栈基线**：[`benchmarks/hibrid48tp2v52-2026-10-22/`](../../benchmarks/hibrid48tp2v52-2026-10-22/README.md) — `run-ab.sh` 在 head 上打 localhost，同权重同晚对比 kit v4.1 与 v5.2（thinking off / on + prefill）。
 - 更早基线全部索引于 [`benchmarks/README.md`](../../benchmarks/README.md)。
-- ⚠️ **`bench_full.py` 不能直接用于新栈 / GLM**：它写死了已删栈 V4-Flash 的 model 名和 `thinking` kwarg；GLM 是 `chat_template_kwargs.reasoning_effort`（`low`/`high`/`max`，`medium` 拒收、关不掉、CoT 在 `reasoning`），应使用对应栈 harness（如 `benchmarks/glm53-2026-09-19/`）。
+- ⚠️ **`bench_full.py` 不能直接用于新栈**：它写死了已删栈 V4-Flash 的 model 名和 `thinking` kwarg，应使用对应栈的 harness（如 `benchmarks/hibrid48tp2v52-2026-10-22/run-ab.sh`）。
 
 **历史参考：V4-Flash 基线**（[`benchmarks/bench-full-2026-08-05/`](../../benchmarks/bench-full-2026-08-05/README.md)，warm / temp 0 / `stream:false` / thinking off；栈已于 2026-09-20 删除，数字不可复现）：
 

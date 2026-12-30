@@ -1,6 +1,6 @@
 # 换主力栈：机器做什么，人做什么
 
-> Last updated: 2026-12-28
+> Last updated: 2026-12-30
 > **触发条件 / 目标**：将 `stacks/PRIMARY` 从当前主力栈切换到注册表中的另一个已就绪栈，确保服务端、判据工具、看门狗、客户端与文档全部对齐，不留静默错配。
 > 新增模型栈见 [`stacks/README.md`](../../stacks/README.md)；各栈参数理由在各自 `stacks/<id>/recipe.yaml`。
 
@@ -34,7 +34,7 @@ make switch TO=<new-id>
 
 ### 2.1 迁移节点驻留内存看门狗
 
-`make switch` 不会自动迁移 systemd 看门狗（某些低余量栈如 `glm53` 需人工决策阈值）：
+`make switch` 不会自动迁移 systemd 看门狗（某些低余量栈如 `hibrid48` 需人工决策阈值）：
 
 ```bash
 make memwatch-uninstall STACK=<old-id>

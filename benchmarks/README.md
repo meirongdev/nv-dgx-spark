@@ -17,7 +17,6 @@
 | [fndgx-2026-09-20](fndgx-2026-09-20/README.md) | 2026-09-20 | `fndgx`（已退役） | S2 单机 PLE-mmap 基准（含 2,200 MHz 限频 vs 解锁双列对照） |
 | [fndgx-seqs-2026-09-20](fndgx-seqs-2026-09-20/README.md) | 2026-09-20 | `fndgx`（已退役） | `SEQS=32` 实验：c8 及以下无收益，否决退回 8 |
 | [qwen38un-2026-09-19](qwen38un-2026-09-19/README.md) | 2026-09-19 | `qwen38un` | S1 单机 SGLang + DFlash2 基线：c12 聚合 472.7 tok/s，单流代码 45.4 tok/s |
-| [glm53-2026-09-19](glm53-2026-09-19/README.md) | 2026-09-19 | `glm53` | GLM-5.3-Flash EXL3 双机基线：吞吐达标，瓶颈在主机内存（实测冷 prompt 上限 180–220K） |
 | [bench-full-qwen38fn-2026-09-03](bench-full-qwen38fn-2026-09-03/README.md) | 2026-09-03 | `qwen38fn`（已删） | 换栈速度闸门：对比 V4-Flash 均值 -12.8%，代码任务打平、并发与 prefill 更强 |
 | [mtp-k-sweep-2026-09-03](mtp-k-sweep-2026-09-03/README.md) | 2026-09-03 | `qwen38fn`（已删） | MTP k 扫描范本（重启旋钮用 `tok/step` 判据）：k=4 快 +12.2%，k≥5 启动崩 |
 | [bench-full-2026-08-05](bench-full-2026-08-05/README.md) | 2026-08-05 | `v4flash`（已删） | V4-Flash 全轴基线 + 否决论坛 0731 NVFP4-KV 配方（`bench_full.py` 勿直接复用于新栈） |

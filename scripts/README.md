@@ -34,5 +34,5 @@
 
 | 脚本 | 覆盖范围 | 入口 |
 |---|---|---|
-| `test-preflight.sh` | 全表按 `STACK_GPU_NODES` 判互斥（含新栈自动进入互斥与双节点 worker 覆盖；借 `glm53` 作夹具） | `make preflight-test` |
+| `test-preflight.sh` | 全表按 `STACK_GPU_NODES` 判互斥（含新栈自动进入互斥、双节点 worker 覆盖；夹具写在注册表的临时副本里） | `make preflight-test` |
 | `test-mem-watch.sh` | 每节点独立去抖、两位小数边界、停机自检与全栈注册表 `STACK_MEMWATCH_*` 校验 | `make memwatch-test` |

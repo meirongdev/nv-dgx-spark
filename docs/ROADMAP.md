@@ -25,8 +25,7 @@
 ### 已知问题（不阻塞，长期留意）
 
 - **Docker 形态缺「零进展 liveness 探针」**：k3s 卸载后，僵死 TP 组不再自动重启，需靠真实生成超时暴露（[gotchas.md](reference/gotchas.md) #1）。
-- **`glm53` / `qwen38un` 无独立 runbook**：仅有 `recipe.yaml` + `notes.md`，从零复现成本高于 `qwen38` / `fndgx`。
-- **`scripts/test-preflight.sh` 依赖 `glm53` 夹具**：若将来移除 `glm53`，须替换为其他 TP=2 栈或合成夹具以保双节点互斥覆盖。
+- **`qwen38un` 无独立 runbook**：仅有 `recipe.yaml` + `notes.md`，从零复现成本高于 `qwen38` / `fndgx`。
 
 ---
 

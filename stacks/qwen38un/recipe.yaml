@@ -9,7 +9,7 @@ status: 2026-09-19 起为主力栈
 
 # ⚠️ 本栈是四个 TP 栈之外的**第五个**,也是**第一个单节点的主力栈**。
 # 只用 S1,S2 完全空闲 —— 但仍与其它栈互斥:Flash-Next / V4 的 rank0 也在 S1,
-# 且 glm53 / qwen38-27b 同占 :8888。`make preflight STACK=qwen38un` 会全部检查。
+# 且 qwen38-27b 同占 :8888。`make preflight STACK=qwen38un` 会全部检查。
 #
 # 真相源:上游 repo 的 start-dflash.sh + .env,我们只通过三个环境变量定制
 # (见 stacks/qwen38un/launch.sh)。本文件记录**为什么**,不是全量参数。
@@ -160,11 +160,9 @@ defaults:            # 来自上游 .env.sample,未改
 #   |---|---|---|
 #   | V4-Flash | thinking:false | reasoning_content |
 #   | Flash-Next | enable_thinking:false | reasoning_content |
-#   | GLM-5.3 EXL3 | **关不掉**,最低 reasoning_effort:low | **reasoning** |
 #   | **本栈** | **enable_thinking:false** | reasoning_content |
 #
-# 本栈能真正关掉 thinking,所以基准数字与上游那张 "thinking off" 的表条件一致
-# (GLM 那份做不到,只能用 effort=low 近似)。
+# 本栈能真正关掉 thinking,所以基准数字与上游那张 "thinking off" 的表条件一致。
 
 # ---------------------------------------------------------------------------
 # 启动:**必须走 stacks/qwen38un/launch.sh**(make run STACK=qwen38un)
